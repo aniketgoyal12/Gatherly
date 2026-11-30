@@ -260,7 +260,7 @@ export const QrScanner: React.FC = () => {
             <select
               value={selectedEventId}
               onChange={(e) => handleEventChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-cream-300 bg-white text-xs font-bold text-navy-950 focus:ring-2 focus:ring-coral-500 focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-cream-300 bg-cream-50 text-xs font-bold text-navy-950 focus:ring-2 focus:ring-coral-500 focus:outline-none"
             >
               {events.map((ev) => {
                 const eid = (ev._id || ev.id) as string;

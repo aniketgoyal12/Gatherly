@@ -352,7 +352,7 @@ export const MyTickets: React.FC = () => {
 
                 {/* Right Section: Tear-off QR Stance */}
                 <div className="md:w-64 bg-cream-100 p-6 flex flex-col items-center justify-center border-t md:border-t-0 md:border-l border-dashed border-cream-300 text-center space-y-3">
-                  <div className="bg-white p-3.5 rounded-2xl shadow-inner border border-cream-200">
+                  <div className="bg-cream-50 p-3.5 rounded-2xl shadow-inner border border-cream-200">
                     <QRCodeSVG
                       value={qrPayload}
                       size={140}

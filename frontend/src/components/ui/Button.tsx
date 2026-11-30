@@ -26,7 +26,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
+      'inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-cream-100 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
 
     const variants = {
       // 10% Energetic Coral - Core Action Highlight
@@ -39,7 +39,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         'bg-cream-100 hover:bg-cream-200 text-navy-950 border border-cream-300 focus:ring-cream-400',
       // Clean Navy / Cream Outline
       outline:
-        'border border-navy-700/30 text-navy-900 hover:bg-cream-200/70 focus:ring-navy-700 bg-transparent',
+        'border border-navy-700/30 dark:border-cream-400 text-navy-900 hover:bg-cream-200/70 focus:ring-navy-700 bg-transparent',
       // Danger Action
       danger: 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs focus:ring-rose-500',
     };

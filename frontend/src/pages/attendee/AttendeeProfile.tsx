@@ -7,16 +7,13 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import type { Registration, Ticket, ApiResponse } from '@/types';
 import {
-  User,
   Mail,
-  Shield,
   Ticket as TicketIcon,
   Bell,
   LogOut,
   Calendar,
   Sparkles,
   ArrowRight,
-  Compass,
   CheckCircle2,
 } from 'lucide-react';
 

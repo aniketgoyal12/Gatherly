@@ -10,7 +10,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = 'cream', interactive = false, children, ...props }, ref) => {
     const variants = {
       cream: 'bg-cream-50 border border-cream-300 text-navy-950 shadow-xs',
-      navy: 'bg-navy-950 border border-navy-800 text-cream-50 shadow-md',
+      navy: 'bg-chrome border border-chrome-border text-chrome-fg shadow-md',
       subtle: 'bg-cream-100/70 border border-cream-300 text-navy-900',
     };
 

@@ -29,7 +29,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       )}
     >
       {icon && (
-        <div className="w-12 h-12 rounded-2xl bg-coral-50 border border-coral-200 text-coral-600 flex items-center justify-center shadow-xs">
+        <div className="w-12 h-12 rounded-2xl bg-coral-50 border border-coral-200 text-coral-600 dark:bg-coral-500/15 dark:border-coral-500/30 dark:text-coral-400 flex items-center justify-center shadow-xs">
           {icon}
         </div>
       )}

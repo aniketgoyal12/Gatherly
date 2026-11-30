@@ -19,7 +19,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
   return (
     <div
       className={cn(
-        'animate-pulse bg-cream-300/60 dark:bg-navy-800/60',
+        'animate-pulse bg-cream-300/60 dark:bg-cream-200/80',
         variants[variant],
         className
       )}

@@ -141,7 +141,7 @@ export const EventStaffAssignment: React.FC = () => {
           <p className="text-xs">
             A staff account was automatically created for this email. Share these temporary credentials with the staff member:
           </p>
-          <div className="p-3 bg-white rounded-xl border border-amber-200 font-mono text-xs font-bold text-navy-950">
+          <div className="p-3 bg-cream-50 rounded-xl border border-amber-200 font-mono text-xs font-bold text-navy-950">
             Temporary Password: <span className="text-coral-600">{createdTempPassword}</span>
           </div>
           <p className="text-[11px] text-amber-700">

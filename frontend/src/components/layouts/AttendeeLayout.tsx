@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { Button } from '@/components/ui/Button';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
   Compass,
   Ticket,
   Bell,
-  User,
   LogOut,
   Menu,
   X,
   Heart,
-  ArrowLeft,
 } from 'lucide-react';
 
 export const AttendeeLayout: React.FC = () => {
@@ -29,8 +27,8 @@ export const AttendeeLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-cream-100 text-navy-950 font-sans selection:bg-coral-500 selection:text-white">
-      {/* 60% Navy Sticky Navbar */}
-      <header className="sticky top-0 z-50 bg-navy-950/95 backdrop-blur-md border-b border-navy-800 text-cream-100 shadow-md">
+      {/* Fixed Dark Chrome Sticky Navbar */}
+      <header className="sticky top-0 z-50 bg-chrome/95 backdrop-blur-md border-b border-chrome-border text-chrome-fg shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-8">
@@ -38,7 +36,7 @@ export const AttendeeLayout: React.FC = () => {
                 <img
                   src="/logo.png"
                   alt="Gatherly Logo"
-                  className="h-9 w-auto object-contain transition-transform group-hover:scale-102"
+                  className="h-9 w-auto object-contain rounded-xl bg-[#FDFBF7] px-2.5 py-1 transition-transform group-hover:scale-102"
                 />
               </Link>
 
@@ -46,7 +44,7 @@ export const AttendeeLayout: React.FC = () => {
                 <Link
                   to="/"
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                    isActive('/') ? 'bg-navy-900 text-white shadow-xs' : 'text-cream-300 hover:text-white hover:bg-navy-900/60'
+                    isActive('/') ? 'bg-chrome-elevated text-white shadow-xs' : 'text-chrome-muted hover:text-white hover:bg-chrome-elevated/60'
                   }`}
                 >
                   Home
@@ -54,7 +52,7 @@ export const AttendeeLayout: React.FC = () => {
                 <Link
                   to="/search"
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                    isActive('/search') || isActive('/events') ? 'bg-navy-900 text-white shadow-xs' : 'text-cream-300 hover:text-white hover:bg-navy-900/60'
+                    isActive('/search') || isActive('/events') ? 'bg-chrome-elevated text-white shadow-xs' : 'text-chrome-muted hover:text-white hover:bg-chrome-elevated/60'
                   }`}
                 >
                   <Compass className="w-3.5 h-3.5 text-coral-400" />
@@ -63,7 +61,7 @@ export const AttendeeLayout: React.FC = () => {
                 <Link
                   to="/my-tickets"
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                    isActive('/my-tickets') ? 'bg-navy-900 text-white shadow-xs' : 'text-cream-300 hover:text-white hover:bg-navy-900/60'
+                    isActive('/my-tickets') ? 'bg-chrome-elevated text-white shadow-xs' : 'text-chrome-muted hover:text-white hover:bg-chrome-elevated/60'
                   }`}
                 >
                   <Ticket className="w-3.5 h-3.5 text-coral-400" />
@@ -73,19 +71,22 @@ export const AttendeeLayout: React.FC = () => {
             </div>
 
             <div className="hidden lg:flex items-center gap-3">
+              <ThemeToggle variant="chrome" />
+
               <Link
                 to="/notifications"
-                className="relative p-2 rounded-xl text-cream-300 hover:text-white hover:bg-navy-900 transition-colors"
+                className="relative p-2 rounded-xl text-chrome-muted hover:text-white hover:bg-chrome-elevated transition-colors"
                 title="Notifications"
+                aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral-500 animate-pulse" />
               </Link>
 
-              <div className="h-5 w-px bg-navy-800" />
+              <div className="h-5 w-px bg-chrome-border" />
 
               <Link to="/profile" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-                <div className="w-8 h-8 rounded-full bg-navy-800 border border-navy-700 flex items-center justify-center text-xs font-bold text-cream-100">
+                <div className="w-8 h-8 rounded-full bg-chrome-subtle border border-chrome-hover flex items-center justify-center text-xs font-bold text-chrome-fg">
                   {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
                 </div>
                 <div className="text-left text-xs leading-tight">
@@ -98,21 +99,24 @@ export const AttendeeLayout: React.FC = () => {
 
               <button
                 onClick={handleLogout}
-                className="p-1.5 rounded-lg text-cream-400 hover:text-rose-400 hover:bg-navy-900 transition-colors"
+                className="p-1.5 rounded-lg text-chrome-subtle-fg hover:text-rose-400 hover:bg-chrome-elevated transition-colors cursor-pointer"
                 title="Log out"
+                aria-label="Log out"
               >
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
 
             <div className="flex lg:hidden items-center gap-2">
-              <Link to="/notifications" className="p-2 text-cream-300 hover:text-white">
+              <ThemeToggle variant="chrome" />
+              <Link to="/notifications" className="p-2 text-chrome-muted hover:text-white" aria-label="Notifications">
                 <Bell className="w-4 h-4" />
               </Link>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-xl text-cream-200 hover:bg-navy-900 transition-colors"
+                className="p-2 rounded-xl text-chrome-muted hover:bg-chrome-elevated transition-colors cursor-pointer"
                 aria-label="Toggle navigation"
+                aria-expanded={mobileMenuOpen}
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -121,45 +125,64 @@ export const AttendeeLayout: React.FC = () => {
         </div>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-navy-800 px-4 pt-3 pb-6 space-y-3 bg-navy-950/98">
+          <div className="lg:hidden border-t border-chrome-border px-4 pt-3 pb-6 space-y-3 bg-chrome/98">
             <div className="space-y-1">
               <Link
                 to="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-xl text-sm font-semibold text-cream-200 hover:bg-navy-900"
+                aria-current={isActive('/') ? 'page' : undefined}
+                className={`block px-3 py-2 rounded-xl text-sm font-semibold ${
+                  isActive('/') ? 'bg-chrome-elevated text-white' : 'text-chrome-muted hover:bg-chrome-elevated'
+                }`}
               >
                 Home
               </Link>
               <Link
                 to="/search"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-xl text-sm font-semibold text-cream-200 hover:bg-navy-900"
+                aria-current={isActive('/search') || isActive('/events') ? 'page' : undefined}
+                className={`block px-3 py-2 rounded-xl text-sm font-semibold ${
+                  isActive('/search') || isActive('/events')
+                    ? 'bg-chrome-elevated text-white'
+                    : 'text-chrome-muted hover:bg-chrome-elevated'
+                }`}
               >
                 Discover Events
               </Link>
               <Link
                 to="/my-tickets"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-xl text-sm font-semibold text-cream-200 hover:bg-navy-900"
+                aria-current={isActive('/my-tickets') ? 'page' : undefined}
+                className={`block px-3 py-2 rounded-xl text-sm font-semibold ${
+                  isActive('/my-tickets') ? 'bg-chrome-elevated text-white' : 'text-chrome-muted hover:bg-chrome-elevated'
+                }`}
               >
                 My Tickets
               </Link>
               <Link
                 to="/profile"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-xl text-sm font-semibold text-cream-200 hover:bg-navy-900"
+                aria-current={isActive('/profile') ? 'page' : undefined}
+                className={`block px-3 py-2 rounded-xl text-sm font-semibold ${
+                  isActive('/profile') ? 'bg-chrome-elevated text-white' : 'text-chrome-muted hover:bg-chrome-elevated'
+                }`}
               >
                 My Profile
               </Link>
             </div>
 
-            <div className="pt-3 border-t border-navy-800">
+            <div className="pt-3 border-t border-chrome-border space-y-2">
+              <div className="flex items-center justify-between px-3 py-1">
+                <span className="text-xs font-semibold text-chrome-subtle-fg">Appearance</span>
+                <ThemeToggle variant="chrome" showLabel />
+              </div>
+
               <button
                 onClick={() => {
                   handleLogout();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-rose-400 hover:bg-navy-900 flex items-center gap-2"
+                className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-rose-400 hover:bg-chrome-elevated flex items-center gap-2"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out</span>
@@ -175,8 +198,8 @@ export const AttendeeLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="bg-navy-950 border-t border-navy-800 text-cream-300 py-6 text-center text-xs">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-cream-400">
+      <footer className="bg-chrome border-t border-chrome-border text-chrome-muted py-6 text-center text-xs">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-chrome-subtle-fg">
           <p>© 2026 Gatherly Platform. All rights reserved.</p>
           <div className="flex items-center gap-1">
             <span>Built with</span>

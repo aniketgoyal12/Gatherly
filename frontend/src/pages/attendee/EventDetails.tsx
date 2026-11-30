@@ -344,16 +344,24 @@ export const EventDetails: React.FC = () => {
                 </div>
               </div>
 
-              {/* Capacity Status */}
+              {/* Capacity Status — computed from real remaining capacity */}
               <div className="space-y-2 pt-3 border-t border-cream-200">
                 <div className="flex items-center justify-between text-xs font-semibold text-navy-800">
                   <span>Venue Capacity</span>
-                  <span>{event.capacity} seats</span>
+                  <span>
+                    {event.remainingCapacity != null
+                      ? `${event.capacity - event.remainingCapacity} / ${event.capacity} booked`
+                      : `${event.capacity} seats`}
+                  </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-cream-200 overflow-hidden">
                   <div
-                    className="h-full bg-coral-500 rounded-full"
-                    style={{ width: '45%' }}
+                    className="h-full bg-coral-500 rounded-full transition-all duration-500"
+                    style={{
+                      width: event.remainingCapacity != null && event.capacity > 0
+                        ? `${Math.min(100, Math.round(((event.capacity - event.remainingCapacity) / event.capacity) * 100))}%`
+                        : '0%',
+                    }}
                   />
                 </div>
                 <p className="text-[11px] text-navy-500 flex items-center gap-1">

@@ -278,7 +278,7 @@ export const CheckoutBooking: React.FC = () => {
 
           {/* Interactive QR Pass Preview */}
           <div className="p-6 rounded-3xl bg-cream-100 border border-cream-300 max-w-xs mx-auto space-y-4 shadow-sm">
-            <div className="bg-white p-4 rounded-2xl inline-block shadow-inner">
+            <div className="bg-cream-50 p-4 rounded-2xl inline-block shadow-inner">
               <QRCodeSVG
                 value={confirmedTicket.rawQrToken || 'gatherly_default_qr_token'}
                 size={180}

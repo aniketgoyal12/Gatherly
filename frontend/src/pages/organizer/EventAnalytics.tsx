@@ -354,10 +354,10 @@ export const EventAnalytics: React.FC = () => {
                           'Volume',
                         ]}
                         contentStyle={{
-                          backgroundColor: '#070d18',
-                          border: 'none',
+                          backgroundColor: 'var(--color-chrome)',
+                          border: '1px solid var(--color-chrome-border)',
                           borderRadius: '12px',
-                          color: '#fff',
+                          color: 'var(--color-chrome-fg)',
                           fontSize: '11px',
                         }}
                       />
@@ -393,21 +393,21 @@ export const EventAnalytics: React.FC = () => {
                   >
                     <XAxis
                       dataKey="name"
-                      tick={{ fill: '#0f172a', fontSize: 11, fontWeight: 600 }}
-                      axisLine={{ stroke: '#e2d9c8' }}
+                      tick={{ fill: 'currentColor', fontSize: 11, fontWeight: 600 }}
+                      axisLine={{ stroke: 'var(--color-cream-300)' }}
                     />
                     <YAxis
-                      tick={{ fill: '#64748b', fontSize: 10 }}
+                      tick={{ fill: 'currentColor', fontSize: 10 }}
                       tickFormatter={(val) => `₹${val / 1000}k`}
-                      axisLine={{ stroke: '#e2d9c8' }}
+                      axisLine={{ stroke: 'var(--color-cream-300)' }}
                     />
                     <Tooltip
                       formatter={(val: unknown) => [`₹${Number(val ?? 0).toLocaleString('en-IN')}`, 'Amount']}
                       contentStyle={{
-                        backgroundColor: '#070d18',
-                        border: 'none',
+                        backgroundColor: 'var(--color-chrome)',
+                        border: '1px solid var(--color-chrome-border)',
                         borderRadius: '12px',
-                        color: '#fff',
+                        color: 'var(--color-chrome-fg)',
                         fontSize: '11px',
                       }}
                     />

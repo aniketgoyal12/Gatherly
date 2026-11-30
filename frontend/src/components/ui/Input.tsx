@@ -35,9 +35,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             ref={ref}
             className={cn(
-              'w-full text-xs sm:text-sm py-2.5 px-3.5 bg-cream-50 border rounded-xl text-navy-950 placeholder-navy-400/80 transition-all duration-150',
+              'w-full text-xs sm:text-sm py-2.5 px-3.5 bg-cream-50 border rounded-xl text-navy-950 placeholder-navy-500 transition-all duration-150',
               'focus:outline-none focus:ring-2 focus:ring-coral-500/30 focus:border-coral-500',
-              error ? 'border-rose-400 focus:ring-rose-200' : 'border-cream-300',
+              error ? 'border-rose-400 focus:ring-rose-200 dark:focus:ring-rose-500/30' : 'border-cream-300',
               leftIcon ? 'pl-10' : '',
               rightIcon ? 'pr-10' : '',
               className
@@ -52,7 +52,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
 
-        {error && <p className="text-[11px] text-rose-600 font-medium">{error}</p>}
+        {error && <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{error}</p>}
         {!error && helperText && (
           <p className="text-[11px] text-navy-500 font-normal">{helperText}</p>
         )}

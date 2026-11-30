@@ -40,12 +40,12 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       return (
         <div className="min-h-screen bg-cream-100 flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-cream-50 border border-cream-300 rounded-3xl p-8 shadow-xl text-center space-y-6">
-            <div className="w-14 h-14 rounded-2xl bg-coral-50 text-coral-600 flex items-center justify-center mx-auto border border-coral-200">
+            <div className="w-14 h-14 rounded-2xl bg-coral-50 text-coral-600 dark:bg-coral-500/15 dark:text-coral-400 flex items-center justify-center mx-auto border border-coral-200 dark:border-coral-500/30">
               <ShieldAlert className="w-7 h-7" />
             </div>
 
             <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-coral-600 bg-coral-50 px-2.5 py-1 rounded-full border border-coral-200">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-coral-600 bg-coral-50 dark:bg-coral-500/15 dark:text-coral-300 px-2.5 py-1 rounded-full border border-coral-200 dark:border-coral-500/30">
                 403 Forbidden
               </span>
               <h1 className="text-2xl font-black text-navy-950 tracking-tight">

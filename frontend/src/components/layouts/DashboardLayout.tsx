@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Badge } from '@/components/ui/Badge';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
   LayoutDashboard,
   CalendarPlus,
@@ -20,6 +21,8 @@ import {
   ExternalLink,
   Bell,
   Home,
+  Menu,
+  X,
 } from 'lucide-react';
 
 interface NavItem {
@@ -33,6 +36,7 @@ export const DashboardLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const role = user?.role || 'organizer';
 
@@ -91,20 +95,29 @@ export const DashboardLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex bg-cream-100 text-navy-950 font-sans selection:bg-coral-500 selection:text-white">
-      {/* 60% Navy Collapsible Sidebar */}
+      {/* Mobile Drawer Backdrop */}
+      {mobileDrawerOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-chrome/70 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Fixed Dark Chrome Collapsible Sidebar */}
       <aside
-        className={`bg-navy-950 border-r border-navy-800 text-cream-100 flex flex-col justify-between transition-all duration-300 z-40 shrink-0 ${
+        className={`fixed inset-y-0 left-0 md:static bg-chrome border-r border-chrome-border text-chrome-fg flex flex-col justify-between transition-all duration-300 z-50 shrink-0 ${
           collapsed ? 'w-20' : 'w-64'
-        }`}
+        } ${mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         <div>
           {/* Sidebar Brand Header */}
-          <div className="h-16 flex items-center justify-between px-4 border-b border-navy-800">
+          <div className="h-16 flex items-center justify-between px-4 border-b border-chrome-border">
             <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
               <img
                 src="/logo-icon.png"
                 alt="Gatherly"
-                className="w-8 h-8 rounded-xl object-contain shrink-0 shadow-xs border border-navy-800"
+                className="w-8 h-8 rounded-xl object-contain shrink-0 shadow-xs border border-chrome-border"
               />
               {!collapsed && (
                 <span className="text-base font-extrabold tracking-tight text-white whitespace-nowrap">
@@ -115,17 +128,26 @@ export const DashboardLayout: React.FC = () => {
 
             <button
               onClick={() => setCollapsed(!collapsed)}
-              className="p-1 rounded-lg text-cream-400 hover:text-white hover:bg-navy-900 transition-colors"
+              className="hidden md:inline-flex p-1 rounded-lg text-chrome-subtle-fg hover:text-white hover:bg-chrome-elevated transition-colors cursor-pointer"
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </button>
+
+            <button
+              onClick={() => setMobileDrawerOpen(false)}
+              className="md:hidden p-1 rounded-lg text-chrome-subtle-fg hover:text-white hover:bg-chrome-elevated transition-colors cursor-pointer"
+              aria-label="Close sidebar"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* User Role Card */}
-          <div className="p-3 border-b border-navy-800/80">
-            <div className="p-2 rounded-xl bg-navy-900/80 border border-navy-800 flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-navy-800 border border-navy-700 flex items-center justify-center font-bold text-xs text-white shrink-0">
+          <div className="p-3 border-b border-chrome-border/80">
+            <div className="p-2 rounded-xl bg-chrome-elevated/80 border border-chrome-border flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-chrome-subtle border border-chrome-hover flex items-center justify-center font-bold text-xs text-white shrink-0">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               {!collapsed && (
@@ -147,14 +169,16 @@ export const DashboardLayout: React.FC = () => {
                 <Link
                   key={item.href}
                   to={item.href}
+                  onClick={() => setMobileDrawerOpen(false)}
+                  aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all group ${
                     active
-                      ? 'bg-navy-900 text-white shadow-xs border-l-3 border-coral-500'
-                      : 'text-cream-300 hover:text-white hover:bg-navy-900/60'
+                      ? 'bg-chrome-elevated text-white shadow-xs border-l-3 border-coral-500'
+                      : 'text-chrome-muted hover:text-white hover:bg-chrome-elevated/60'
                   }`}
                   title={collapsed ? item.label : undefined}
                 >
-                  <span className={`shrink-0 ${active ? 'text-coral-400' : 'text-cream-400 group-hover:text-white'}`}>
+                  <span className={`shrink-0 ${active ? 'text-coral-400' : 'text-chrome-subtle-fg group-hover:text-white'}`}>
                     {item.icon}
                   </span>
                   {!collapsed && <span className="truncate">{item.label}</span>}
@@ -165,10 +189,15 @@ export const DashboardLayout: React.FC = () => {
         </div>
 
         {/* Sidebar Footer Controls */}
-        <div className="p-3 border-t border-navy-800 space-y-1">
+        <div className="p-3 border-t border-chrome-border space-y-1.5">
+          <div className={`flex ${collapsed ? 'justify-center' : 'px-1'}`}>
+            <ThemeToggle variant="chrome" showLabel={!collapsed} className={collapsed ? '' : 'w-full justify-start'} />
+          </div>
+
           <Link
             to="/"
-            className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-cream-300 hover:text-white hover:bg-navy-900 transition-colors"
+            onClick={() => setMobileDrawerOpen(false)}
+            className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-chrome-muted hover:text-white hover:bg-chrome-elevated transition-colors"
             title="Return to Public Site"
           >
             <Home className="w-4 h-4 shrink-0" />
@@ -177,7 +206,7 @@ export const DashboardLayout: React.FC = () => {
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-navy-900 transition-colors cursor-pointer"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-chrome-elevated transition-colors cursor-pointer"
             title="Log out"
           >
             <LogOut className="w-4 h-4 shrink-0" />
@@ -188,22 +217,33 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Header Bar */}
-        <header className="h-16 bg-cream-50 border-b border-cream-300 flex items-center justify-between px-6 shrink-0 shadow-xs">
-          <div className="flex items-center gap-3">
-            <h2 className="text-base font-extrabold text-navy-950 capitalize tracking-tight">
+        {/* Top Header Bar (Theme-adaptive surface) */}
+        <header className="h-16 bg-cream-50 border-b border-cream-300 flex items-center justify-between px-4 sm:px-6 shrink-0 shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="md:hidden p-2 rounded-xl text-navy-700 hover:bg-cream-200 transition-colors cursor-pointer"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <h2 className="text-sm sm:text-base font-extrabold text-navy-950 capitalize tracking-tight truncate">
               {role.replace('_', ' ')} Workspace
             </h2>
-            <Badge variant="navy" size="sm">
+            <Badge variant="navy" size="sm" className="hidden sm:inline-flex">
               Live Session
             </Badge>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <ThemeToggle variant="surface" />
+
             <Link
               to="/notifications"
               className="p-2 rounded-xl text-navy-600 hover:text-navy-950 hover:bg-cream-200 transition-colors relative"
               title="Notifications"
+              aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral-500" />

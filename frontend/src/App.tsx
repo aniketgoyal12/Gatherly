@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { PublicLayout } from '@/components/layouts/PublicLayout';
@@ -48,8 +49,9 @@ import { CheckInResult } from '@/pages/staff/CheckInResult';
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <AuthProvider>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
         <Routes>
           {/* ========================================================= */}
           {/* 1. PUBLIC SCREENS (Wrapped with PublicLayout)             */}
@@ -234,6 +236,7 @@ export const App: React.FC = () => {
         </Routes>
       </AuthProvider>
     </BrowserRouter>
+    </ThemeProvider>
   );
 };
 
