@@ -94,24 +94,44 @@ const seedDatabase = async () => {
     const [adminUser, organizerUser, attendeeUser, staffUser] = users;
     console.log('  ✓ Seed users created with password: Password@123');
 
-    // 4. Create Venues
+    // 4. Create Venues (with city & GeoJSON coordinates for Events Near Me)
     console.log('[3/7] Seeding venues...');
     const venues = await Venue.create([
       {
         name: 'Pragati Convention Grand Hall',
         address: 'Pragati Maidan, Mathura Road, New Delhi',
+        city: 'New Delhi',
+        coordinates: { type: 'Point', coordinates: [77.2425, 28.6186] },
         capacity: 1200,
         facilities: ['High-Speed WiFi', 'Central AC', 'AV Setup', 'VIP Lounge', 'Parking'],
       },
       {
         name: 'Tech Auditorium Block A',
         address: 'Campus Complex, Hauz Khas, New Delhi',
+        city: 'New Delhi',
+        coordinates: { type: 'Point', coordinates: [77.1926, 28.5450] },
         capacity: 500,
         facilities: ['Stage Projector', 'Surround Sound', 'Wheelchair Accessible', 'Cafeteria'],
       },
+      {
+        name: 'Noida Expo & Innovation Arena',
+        address: 'Sector 62 Knowledge Park, Noida',
+        city: 'Noida',
+        coordinates: { type: 'Point', coordinates: [77.3653, 28.6279] },
+        capacity: 800,
+        facilities: ['High-Speed WiFi', 'Expo Booths', 'Food Court', 'Parking'],
+      },
+      {
+        name: 'Indiranagar Maker Space',
+        address: '100 Feet Road, Indiranagar, Bengaluru',
+        city: 'Bengaluru',
+        coordinates: { type: 'Point', coordinates: [77.6408, 12.9784] },
+        capacity: 300,
+        facilities: ['Fiber Internet', 'Workshop Benches', 'Coffee Bar'],
+      },
     ]);
-    const [venueGrand, venueAuditorium] = venues;
-    console.log('  ✓ 2 Venues created.');
+    const [venueGrand, venueAuditorium, venueNoida, venueBengaluru] = venues;
+    console.log('  ✓ 4 Geo-indexed Venues created (New Delhi, Noida, Bengaluru).');
 
     // 5. Create Realistic Sample Events
     console.log('[4/7] Seeding sample events...');
@@ -119,50 +139,83 @@ const seedDatabase = async () => {
     const futureDate1 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7 days ahead
     const futureDate2 = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000); // 14 days ahead
     const futureDate3 = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000); // 21 days ahead
+    const futureDate4 = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000); // 10 days ahead
+    const futureDate5 = new Date(now.getTime() + 18 * 24 * 60 * 60 * 1000); // 18 days ahead
 
     const events = await Event.create([
       {
         title: 'Gatherly National AI & Web3 Hackathon 2026',
         description: 'A 36-hour flagship hackathon bringing together top collegiate engineers to build agentic AI systems.',
-        category: 'tech',
+        category: 'Technology',
         organizerId: organizerUser._id,
         venueId: venueGrand._id,
         startDate: futureDate1,
         endDate: new Date(futureDate1.getTime() + 36 * 60 * 60 * 1000),
         capacity: 400,
         ticketPrice: 499, // Paid event
+        bannerUrl: '/posters/ai-hackathon.webp',
         status: 'published',
         approvedBy: adminUser._id,
       },
       {
         title: 'Campus Indie Music Festival 2026',
         description: 'An evening of live unplugged music, open mic, food trucks, and indie collegiate bands.',
-        category: 'music',
+        category: 'Music & Arts',
         organizerId: organizerUser._id,
         venueId: venueAuditorium._id,
         startDate: futureDate2,
         endDate: new Date(futureDate2.getTime() + 6 * 60 * 60 * 1000),
         capacity: 300,
         ticketPrice: 0, // Free event!
+        bannerUrl: '/posters/indie-music-fest.webp',
+        status: 'published',
+        approvedBy: adminUser._id,
+      },
+      {
+        title: 'Noida DevOps & Cloud Native Summit',
+        description: 'Hands-on Kubernetes, FastAPI scaling, and observability workshops for engineering teams in NCR.',
+        category: 'Workshops',
+        organizerId: organizerUser._id,
+        venueId: venueNoida._id,
+        startDate: futureDate4,
+        endDate: new Date(futureDate4.getTime() + 7 * 60 * 60 * 1000),
+        capacity: 250,
+        ticketPrice: 299,
+        bannerUrl: '/posters/devops-summit.webp',
+        status: 'published',
+        approvedBy: adminUser._id,
+      },
+      {
+        title: 'Bengaluru Founders & Product Mixer',
+        description: 'Evening lightning talks, product teardowns, and startup networking in Indiranagar.',
+        category: 'Business',
+        organizerId: organizerUser._id,
+        venueId: venueBengaluru._id,
+        startDate: futureDate5,
+        endDate: new Date(futureDate5.getTime() + 4 * 60 * 60 * 1000),
+        capacity: 150,
+        ticketPrice: 0,
+        bannerUrl: '/posters/founders-mixer.webp',
         status: 'published',
         approvedBy: adminUser._id,
       },
       {
         title: 'Inter-College Robotics League',
         description: 'Autonomous line follower and combat robot arena battles.',
-        category: 'tech',
+        category: 'Technology',
         organizerId: organizerUser._id,
         venueId: venueGrand._id,
         startDate: futureDate3,
         endDate: new Date(futureDate3.getTime() + 8 * 60 * 60 * 1000),
         capacity: 250,
         ticketPrice: 199,
+        bannerUrl: '/posters/robotics-league.webp',
         status: 'pending_approval', // Pending Super Admin approval
       },
     ]);
 
     const [eventHackathon, eventMusic] = events;
-    console.log('  ✓ 3 Events created (Hackathon - Paid, Music Fest - Free, Robotics - Pending).');
+    console.log('  ✓ 5 Events created (4 Published across Delhi/Noida/Bengaluru, 1 Pending Approval).');
 
     // 6. Assign Staff to Events
     console.log('[5/7] Assigning staff gate duty...');

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { resolveBannerUrl } from '@/utils/media';
+import { PosterPicker } from '@/components/organizer/PosterPicker';
 import type { Venue } from '@/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -73,6 +75,9 @@ export const CreateEvent: React.FC = () => {
   const [isVenueModalOpen, setIsVenueModalOpen] = useState(false);
   const [newVenueName, setNewVenueName] = useState('');
   const [newVenueAddress, setNewVenueAddress] = useState('');
+  const [newVenueCity, setNewVenueCity] = useState('');
+  const [newVenueLat, setNewVenueLat] = useState('');
+  const [newVenueLng, setNewVenueLng] = useState('');
   const [newVenueCapacity, setNewVenueCapacity] = useState<number>(200);
   const [newVenueFacilities, setNewVenueFacilities] = useState('WiFi, Projector, Sound System');
   const [isCreatingVenue, setIsCreatingVenue] = useState(false);
@@ -83,6 +88,7 @@ export const CreateEvent: React.FC = () => {
   const [ticketPrice, setTicketPrice] = useState<number>(0);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [bannerUrlValue, setBannerUrlValue] = useState<string>('');
   const [bannerError, setBannerError] = useState<string | null>(null);
 
   // Submission State
@@ -144,6 +150,9 @@ export const CreateEvent: React.FC = () => {
       const res = await apiClient.post('/venues', {
         name: newVenueName.trim(),
         address: newVenueAddress.trim(),
+        city: newVenueCity.trim() || undefined,
+        lat: newVenueLat ? Number(newVenueLat) : undefined,
+        lng: newVenueLng ? Number(newVenueLng) : undefined,
         capacity: Number(newVenueCapacity) || 100,
         facilities: facilitiesArray,
       });
@@ -155,34 +164,15 @@ export const CreateEvent: React.FC = () => {
         setIsVenueModalOpen(false);
         setNewVenueName('');
         setNewVenueAddress('');
+        setNewVenueCity('');
+        setNewVenueLat('');
+        setNewVenueLng('');
       }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       setVenueModalError(e.response?.data?.message || 'Failed to create venue');
     } finally {
       setIsCreatingVenue(false);
-    }
-  };
-
-  // Banner File Selection & Preview
-  const handleBannerSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      if (!file.type.startsWith('image/')) {
-        setBannerError('Only JPEG, PNG, or WEBP image formats are allowed.');
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setBannerError('Image file size must be less than 5MB.');
-        return;
-      }
-      setBannerError(null);
-      setBannerFile(file);
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        setBannerPreview(loadEvent.target?.result as string);
-      };
-      reader.readAsDataURL(file);
     }
   };
 
@@ -249,6 +239,7 @@ export const CreateEvent: React.FC = () => {
         endDate: new Date(endDate).toISOString(),
         capacity: Number(capacity),
         ticketPrice: isPaid ? Number(ticketPrice) : 0,
+        ...(bannerUrlValue.trim() ? { bannerUrl: bannerUrlValue.trim() } : {}),
       };
 
       const res = await apiClient.post('/events', payload);
@@ -261,17 +252,11 @@ export const CreateEvent: React.FC = () => {
 
       setCreatedEventId(eventId);
 
-      // 2. Upload Banner if provided (PATCH /events/:id/banner)
+      // 2. Upload Poster / Banner File if provided (PATCH /events/:id/banner)
       if (bannerFile) {
-        try {
-          const formData = new FormData();
-          formData.append('banner', bannerFile);
-          await apiClient.patch(`/events/${eventId}/banner`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-          });
-        } catch (bannerUploadError) {
-          console.warn('Banner upload encountered an issue, event created as draft:', bannerUploadError);
-        }
+        const formData = new FormData();
+        formData.append('banner', bannerFile);
+        await apiClient.patch(`/events/${eventId}/banner`, formData);
       }
 
       // 3. Submit for approval if requested (PATCH /events/:id/submit)
@@ -452,6 +437,22 @@ export const CreateEvent: React.FC = () => {
                 <span>{description.length} characters</span>
               </div>
             </div>
+
+            {/* Event Poster Picker directly accessible in Step 1 */}
+            <div className="pt-2 border-t border-cream-200">
+              <PosterPicker
+                bannerFile={bannerFile}
+                bannerPreview={bannerPreview}
+                bannerUrlValue={bannerUrlValue}
+                error={bannerError}
+                onSelectFile={(file, preview) => {
+                  setBannerFile(file);
+                  setBannerPreview(preview);
+                }}
+                onSelectUrl={(url) => setBannerUrlValue(url)}
+                onErrorChange={setBannerError}
+              />
+            </div>
           </CardContent>
         </Card>
       )}
@@ -627,67 +628,20 @@ export const CreateEvent: React.FC = () => {
               )}
             </div>
 
-            {/* Event Banner Image Upload */}
-            <div className="space-y-3 pt-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-navy-800">
-                Event Banner Image
-              </label>
-
-              {bannerError && (
-                <p className="text-xs text-rose-600 font-semibold">{bannerError}</p>
-              )}
-
-              <div className="rounded-2xl border-2 border-dashed border-cream-300 p-6 text-center bg-cream-100/50 space-y-4">
-                {bannerPreview ? (
-                  <div className="space-y-3">
-                    <img
-                      src={bannerPreview}
-                      alt="Banner Preview"
-                      className="w-full h-48 object-cover rounded-xl shadow-xs border border-cream-300"
-                    />
-                    <div className="flex items-center justify-center gap-3">
-                      <span className="text-xs font-semibold text-navy-700">
-                        {bannerFile?.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBannerFile(null);
-                          setBannerPreview(null);
-                        }}
-                        className="text-xs text-rose-600 font-bold hover:underline"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="w-12 h-12 rounded-2xl bg-coral-50 border border-coral-200 text-coral-600 flex items-center justify-center mx-auto">
-                      <Upload className="w-6 h-6" />
-                    </div>
-                    <p className="text-xs font-bold text-navy-950">
-                      Upload promotional event banner
-                    </p>
-                    <p className="text-[11px] text-navy-500">
-                      PNG, JPG, or WEBP up to 5MB (16:9 ratio recommended)
-                    </p>
-                  </div>
-                )}
-
-                <label className="inline-block">
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleBannerSelect}
-                    className="hidden"
-                  />
-                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-navy-950 text-cream-100 hover:bg-navy-900 cursor-pointer shadow-xs transition-all">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{bannerPreview ? 'Change Banner' : 'Select Banner'}</span>
-                  </span>
-                </label>
-              </div>
+            {/* Event Poster / Banner Picker (Synced with Step 1) */}
+            <div className="pt-2 border-t border-cream-200">
+              <PosterPicker
+                bannerFile={bannerFile}
+                bannerPreview={bannerPreview}
+                bannerUrlValue={bannerUrlValue}
+                error={bannerError}
+                onSelectFile={(file, preview) => {
+                  setBannerFile(file);
+                  setBannerPreview(preview);
+                }}
+                onSelectUrl={(url) => setBannerUrlValue(url)}
+                onErrorChange={setBannerError}
+              />
             </div>
           </CardContent>
         </Card>
@@ -698,10 +652,10 @@ export const CreateEvent: React.FC = () => {
         <div className="space-y-6">
           <Card variant="cream" className="overflow-hidden border border-cream-300 shadow-md">
             {/* Banner preview or gradient */}
-            {bannerPreview ? (
+            {(bannerPreview || resolveBannerUrl(bannerUrlValue)) ? (
               <div className="w-full h-52 sm:h-64 relative overflow-hidden bg-navy-950">
                 <img
-                  src={bannerPreview}
+                  src={bannerPreview || resolveBannerUrl(bannerUrlValue)}
                   alt={title}
                   className="w-full h-full object-cover"
                 />
@@ -884,6 +838,62 @@ export const CreateEvent: React.FC = () => {
               onChange={(e) => setNewVenueAddress(e.target.value)}
               required
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-navy-800">
+                City
+              </label>
+              <Input
+                placeholder="e.g. New Delhi"
+                value={newVenueCity}
+                onChange={(e) => setNewVenueCity(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-navy-800">
+                Latitude (Opt.)
+              </label>
+              <Input
+                type="number"
+                step="any"
+                placeholder="28.6139"
+                value={newVenueLat}
+                onChange={(e) => setNewVenueLat(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-navy-800">
+                Longitude (Opt.)
+              </label>
+              <Input
+                type="number"
+                step="any"
+                placeholder="77.2090"
+                value={newVenueLng}
+                onChange={(e) => setNewVenueLng(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                if (!navigator.geolocation) return;
+                navigator.geolocation.getCurrentPosition((pos) => {
+                  setNewVenueLat(pos.coords.latitude.toFixed(6));
+                  setNewVenueLng(pos.coords.longitude.toFixed(6));
+                });
+              }}
+              className="text-xs font-bold text-coral-600 hover:text-coral-700 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Auto-fill GPS from Current Location</span>
+            </button>
           </div>
 
           <div className="space-y-1.5">

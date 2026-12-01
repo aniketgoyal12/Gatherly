@@ -18,8 +18,8 @@ export const getEventAnalytics = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  // Verify ownership
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  // Verify ownership (organizer-only route)
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not have permission to view analytics for this event.');
   }
 

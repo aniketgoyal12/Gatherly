@@ -57,8 +57,9 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Index on email is already unique; add index on role for quick filtering
+// Index on email is already unique; add indexes on role and phone for quick lookup
 userSchema.index({ role: 1 });
+userSchema.index({ phone: 1 });
 
 const User = mongoose.model('User', userSchema);
 

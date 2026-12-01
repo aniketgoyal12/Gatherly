@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { getPosterForEvent, resolveBannerUrl } from '@/utils/media';
 import type { Event, EventStatus } from '@/types';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -176,9 +177,7 @@ export const OrganizerDashboard: React.FC = () => {
       const formData = new FormData();
       formData.append('banner', bannerFile);
 
-      await apiClient.patch(`/events/${eventId}/banner`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await apiClient.patch(`/events/${eventId}/banner`, formData);
 
       setActionSuccessMessage(`Banner image updated for "${bannerModalEvent.title}"!`);
       setBannerModalEvent(null);
@@ -484,17 +483,11 @@ export const OrganizerDashboard: React.FC = () => {
                       {/* Event Banner & Title */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          {event.bannerUrl ? (
-                            <img
-                              src={event.bannerUrl}
-                              alt={event.title}
-                              className="w-12 h-12 rounded-xl object-cover border border-cream-300 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-navy-900 to-coral-600 flex items-center justify-center text-white shrink-0 font-bold text-sm shadow-xs">
-                              {event.title.charAt(0)}
-                            </div>
-                          )}
+                          <img
+                            src={getPosterForEvent(event.bannerUrl, event.category, event.title)}
+                            alt={event.title}
+                            className="w-12 h-12 rounded-xl object-cover border border-cream-300 shrink-0"
+                          />
                           <div className="min-w-0 max-w-xs">
                             <h4 className="font-bold text-navy-950 text-sm truncate">{event.title}</h4>
                             <div className="flex items-center gap-2 mt-0.5 text-navy-600 text-[11px]">
@@ -575,7 +568,7 @@ export const OrganizerDashboard: React.FC = () => {
                                 size="sm"
                                 onClick={() => {
                                   setBannerModalEvent(event);
-                                  setBannerPreview(event.bannerUrl || null);
+                                  setBannerPreview(resolveBannerUrl(event.bannerUrl) || null);
                                   setBannerFile(null);
                                   setBannerError(null);
                                 }}

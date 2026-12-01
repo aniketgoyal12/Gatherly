@@ -221,7 +221,7 @@ export const cancelRegistration = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Registration not found');
   }
 
-  if (registration.userId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (registration.userId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this registration');
   }
 
@@ -251,12 +251,24 @@ export const cancelRegistration = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get Event Registrations for Organizer / Admin (/api/v1/registrations)
+ * Get Event Registrations for Organizer (/api/v1/registrations)
  */
 export const getEventRegistrations = asyncHandler(async (req, res) => {
   const { eventId, status, ticketType } = req.query;
   const query = {};
-  if (eventId) query.eventId = eventId;
+  if (eventId) {
+    const event = await Event.findById(eventId);
+    if (!event) {
+      throw new ApiError(404, 'Event not found');
+    }
+    if (event.organizerId.toString() !== req.user._id.toString()) {
+      throw new ApiError(403, 'Forbidden: You do not own this event');
+    }
+    query.eventId = eventId;
+  } else {
+    const ownedEvents = await Event.find({ organizerId: req.user._id }).select('_id');
+    query.eventId = { $in: ownedEvents.map((ev) => ev._id) };
+  }
   if (status) query.bookingStatus = status;
   if (ticketType) query.ticketType = ticketType;
 

@@ -7,6 +7,6 @@ const router = Router();
 
 router.get('/', getVenues);
 router.get('/:id', getVenueById);
-router.post('/', protect, requireRoles('organizer', 'super_admin'), createVenue);
+router.post('/', protect, requireRoles('organizer'), createVenue);
 
 export default router;

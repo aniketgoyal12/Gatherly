@@ -24,6 +24,10 @@ export interface Venue {
   name: string;
   address: string;
   city?: string;
+  coordinates?: {
+    type: 'Point';
+    coordinates: [number, number];
+  };
   capacity: number;
   facilities: string[];
   createdAt?: string;
@@ -74,6 +78,7 @@ export interface Event {
   tiers?: TicketTier[];
   status: EventStatus;
   bannerUrl?: string;
+  distanceKm?: number | null;
   moderationReason?: string;
   tags?: string[];
   createdAt?: string;

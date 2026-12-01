@@ -32,8 +32,8 @@
 - **Layout:** `PublicLayout`
 - **Allowed Roles:** Public (All)
 - **Guard Behaviour:** None.
-- **Key UI Elements:** Hero banner, search bar with category pills, featured hackathons/festivals, trending collegiate events grid, value propositions.
-- **API Calls:** `GET /api/v1/events?status=published&limit=8` (Public)
+- **Key UI Elements:** Hero banner, search bar with **Near Me (Current Location)** toggle + radius selector + city pills, category pills, featured events grid with distance badges (`X km away`), value propositions.
+- **API Calls:** `GET /api/v1/events?status=published&limit=12&lat=&lng=&radiusKm=&city=` (Public)
 - **Navigates to:** `/search`, `/events/:id`, `/login`, `/register`.
 
 ### S-02: Search & Filter
@@ -42,8 +42,8 @@
 - **Layout:** `PublicLayout`
 - **Allowed Roles:** Public (All)
 - **Guard Behaviour:** None.
-- **Key UI Elements:** Keyword search input (supports `?q=` and `?search=`), category filter buttons, free vs paid radio pills, event cards grid, pagination controls.
-- **API Calls:** `GET /api/v1/events?search=&category=&page=&limit=9` (Public)
+- **Key UI Elements:** Keyword search input (`?q=` / `?search=`), **Near Me GPS location filter + radius (`10/25/50 km`) + City pills**, category filter buttons, free vs paid radio pills, event cards grid with distance badges, pagination controls.
+- **API Calls:** `GET /api/v1/events?search=&category=&lat=&lng=&radiusKm=&city=&page=&limit=9` (Public)
 - **Navigates to:** `/events/:id`.
 
 ### S-03: Event Details

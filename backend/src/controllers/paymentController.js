@@ -24,7 +24,7 @@ export const createPaymentOrder = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Registration not found');
   }
 
-  if (registration.userId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (registration.userId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this registration');
   }
 
@@ -93,6 +93,10 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   const registration = await Registration.findById(registrationId);
   if (!registration) {
     throw new ApiError(404, 'Registration not found.');
+  }
+
+  if (registration.userId.toString() !== req.user._id.toString()) {
+    throw new ApiError(403, 'Forbidden: You do not own this registration');
   }
 
   // 3. Fetch linked payment
@@ -240,7 +244,7 @@ export const requestRefund = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Registration not found');
   }
 
-  if (registration.userId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (registration.userId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this registration');
   }
 

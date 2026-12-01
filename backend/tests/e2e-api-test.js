@@ -371,6 +371,15 @@ async function main() {
 
   // PHASE 6: QR Check-In & Anti-Fraud
   section('Phase 6: Gate QR Check-In & Anti-Fraud Tests');
+  await runStep('6.0 POST /events/:eventId/staff assigns Gate Staff to event', async () => {
+    const { status, json, ms } = await apiRequest('POST', `/events/${state.eventId}/staff`, {
+      token: state.organizerToken,
+      body: { email: 'staff@gatherly.com', gate: 'Gate A' },
+    });
+    assert([200, 201].includes(status), `Expected 200 or 201, got ${status} — ${json?.message}`);
+    return `${ms}ms`;
+  });
+
   await runStep('6.1 GET /tickets/staff/assigned-events checks staff schedule', async () => {
     const { status, json, ms } = await apiRequest('GET', '/tickets/staff/assigned-events', {
       token: state.staffToken,
@@ -380,27 +389,40 @@ async function main() {
     return `${ms}ms`;
   });
 
-  await runStep('6.2 POST /tickets/check-in accepts valid QR on 1st scan', async () => {
+  await runStep('6.2 [RBAC] Super Admin blocked from organizer/staff routes (403)', async () => {
+    const [orgRes, staffRes] = await Promise.all([
+      apiRequest('GET', `/events/${state.eventId}/analytics`, { token: state.adminToken }),
+      apiRequest('POST', '/tickets/check-in', {
+        token: state.adminToken,
+        body: { qrToken: state.qrToken, eventId: state.eventId },
+      }),
+    ]);
+    assert(orgRes.status === 403, `Expected 403 for admin on organizer analytics, got ${orgRes.status}`);
+    assert(staffRes.status === 403, `Expected 403 for admin on staff check-in, got ${staffRes.status}`);
+    return `${Math.max(orgRes.ms, staffRes.ms)}ms`;
+  });
+
+  await runStep('6.3 POST /tickets/check-in accepts valid QR on 1st scan (Staff)', async () => {
     const { status, json, ms } = await apiRequest('POST', '/tickets/check-in', {
-      token: state.organizerToken,
+      token: state.staffToken,
       body: { qrToken: state.qrToken, eventId: state.eventId },
     });
     assert(status === 200, `Expected 200, got ${status} — ${json?.message}`);
     return `${ms}ms`;
   });
 
-  await runStep('6.3 [Anti-Fraud] Duplicate QR re-scan rejected (400/409)', async () => {
+  await runStep('6.4 [Anti-Fraud] Duplicate QR re-scan rejected (400/409)', async () => {
     const { status, ms } = await apiRequest('POST', '/tickets/check-in', {
-      token: state.organizerToken,
+      token: state.staffToken,
       body: { qrToken: state.qrToken, eventId: state.eventId },
     });
     assert([400, 409].includes(status), `Expected 400 or 409, got ${status}`);
     return `${ms}ms`;
   });
 
-  await runStep('6.4 [Anti-Fraud] Fake/tampered QR token rejected (400/404)', async () => {
+  await runStep('6.5 [Anti-Fraud] Fake/tampered QR token rejected (400/404)', async () => {
     const { status, ms } = await apiRequest('POST', '/tickets/check-in', {
-      token: state.organizerToken,
+      token: state.staffToken,
       body: { qrToken: 'FAKE_TAMPERED_TOKEN_99999', eventId: state.eventId },
     });
     assert([400, 404].includes(status), `Expected 400 or 404, got ${status}`);
@@ -482,8 +504,8 @@ async function main() {
     return `${ms}ms`;
   });
 
-  await runStep('7.7 GET /admin/analytics/event/:eventId returns analytics', async () => {
-    const { status, json, ms } = await apiRequest('GET', `/admin/analytics/event/${state.eventId}`, {
+  await runStep('7.7 GET /events/:eventId/analytics returns analytics', async () => {
+    const { status, json, ms } = await apiRequest('GET', `/events/${state.eventId}/analytics`, {
       token: state.organizerToken,
     });
     assert(status === 200, `Expected 200, got ${status} — ${json?.message}`);

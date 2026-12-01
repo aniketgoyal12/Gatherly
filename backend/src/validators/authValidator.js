@@ -10,10 +10,19 @@ export const registerSchema = z.object({
   interests: z.array(z.string()).optional(),
 });
 
-export const loginSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(1, 'Password is required'),
+export const checkIdentifierSchema = z.object({
+  identifier: z.string().trim().min(3, 'Please enter a valid email or mobile number'),
 });
+
+export const loginSchema = z
+  .object({
+    email: z.string().optional(),
+    identifier: z.string().optional(),
+    password: z.string().min(1, 'Password is required'),
+  })
+  .refine((data) => Boolean((data.identifier || data.email || '').trim()), {
+    message: 'Email or mobile number is required',
+  });
 
 export const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -41,6 +50,7 @@ export const changePasswordSchema = z.object({
 
 export default {
   registerSchema,
+  checkIdentifierSchema,
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,

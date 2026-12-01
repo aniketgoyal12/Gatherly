@@ -13,6 +13,7 @@ import adminRoutes from './adminRoutes.js';
 import aiRoutes from './aiRoutes.js';
 import { joinWaitlist } from '../controllers/registrationController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { requireRoles } from '../middleware/roleMiddleware.js';
 import { validate } from '../middleware/validateMiddleware.js';
 import { joinWaitlistSchema } from '../validators/registrationValidator.js';
 
@@ -33,7 +34,7 @@ router.use('/admin', adminRoutes);
 router.use('/ai', aiRoutes);
 
 // Plan specifies /api/v1/waitlist top-level endpoint
-router.post('/waitlist', protect, validate(joinWaitlistSchema), joinWaitlist);
+router.post('/waitlist', protect, requireRoles('attendee'), validate(joinWaitlistSchema), joinWaitlist);
 
 // Health check endpoint
 router.get('/health', (req, res) => {

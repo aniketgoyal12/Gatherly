@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { PosterPicker } from '@/components/organizer/PosterPicker';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -33,6 +34,10 @@ export const EditEvent: React.FC = () => {
   const [capacity, setCapacity] = useState(100);
   const [ticketPrice, setTicketPrice] = useState(0);
   const [status, setStatus] = useState<string>('draft');
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [bannerUrlValue, setBannerUrlValue] = useState<string>('');
+  const [bannerError, setBannerError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchEvent = async () => {
@@ -48,6 +53,7 @@ export const EditEvent: React.FC = () => {
           setCapacity(ev.capacity);
           setTicketPrice(ev.ticketPrice || 0);
           setStatus(ev.status);
+          setBannerUrlValue(ev.bannerUrl || '');
 
           if (ev.startDate) {
             setStartDate(new Date(ev.startDate).toISOString().slice(0, 16));
@@ -87,7 +93,14 @@ export const EditEvent: React.FC = () => {
         ticketPrice: Number(ticketPrice),
         startDate: new Date(startDate).toISOString(),
         endDate: new Date(endDate).toISOString(),
+        ...(!bannerFile ? { bannerUrl: bannerUrlValue.trim() || null } : {}),
       });
+
+      if (bannerFile) {
+        const formData = new FormData();
+        formData.append('banner', bannerFile);
+        await apiClient.patch(`/events/${id}/banner`, formData);
+      }
 
       setSuccessMessage('Event updated successfully!');
       setTimeout(() => navigate('/organizer/dashboard'), 1500);
@@ -219,6 +232,22 @@ export const EditEvent: React.FC = () => {
             disabled={!isEditable}
             helperText="No platform convenience fee charged to attendees."
           />
+
+          <div className="pt-2 border-t border-cream-200">
+            <PosterPicker
+              bannerFile={bannerFile}
+              bannerPreview={bannerPreview}
+              bannerUrlValue={bannerUrlValue}
+              disabled={!isEditable}
+              error={bannerError}
+              onSelectFile={(file, preview) => {
+                setBannerFile(file);
+                setBannerPreview(preview);
+              }}
+              onSelectUrl={(url) => setBannerUrlValue(url)}
+              onErrorChange={setBannerError}
+            />
+          </div>
 
           {isEditable && (
             <div className="pt-4 flex gap-3">

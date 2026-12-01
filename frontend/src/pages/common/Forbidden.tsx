@@ -1,10 +1,15 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { getDefaultHomeForRole } from '@/utils/roleRouting';
 import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 export const Forbidden: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const homePath = user ? getDefaultHomeForRole(user.role) : '/';
+  const homeLabel = !user || user.role === 'attendee' ? 'Public Home' : 'My Workspace';
 
   return (
     <div className="min-h-[75vh] flex items-center justify-center p-6 bg-cream-100">
@@ -34,13 +39,13 @@ export const Forbidden: React.FC = () => {
           >
             Go Back
           </Button>
-          <Link to="/">
+          <Link to={homePath}>
             <Button
               variant="primary"
               size="md"
               leftIcon={<Home className="w-4 h-4" />}
             >
-              Public Home
+              {homeLabel}
             </Button>
           </Link>
         </div>

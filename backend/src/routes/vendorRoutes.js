@@ -12,11 +12,11 @@ const router = Router();
 
 // Vendors
 router.get('/', getVendors);
-router.post('/', protect, requireRoles('super_admin', 'organizer'), createVendor);
-router.post('/book', protect, requireRoles('super_admin', 'organizer'), bookVendorForEvent);
+router.post('/', protect, requireRoles('organizer'), createVendor);
+router.post('/book', protect, requireRoles('organizer'), bookVendorForEvent);
 
 // Sponsors
 router.get('/sponsors/:eventId', getSponsorsByEvent);
-router.post('/sponsors', protect, requireRoles('super_admin', 'organizer'), addSponsor);
+router.post('/sponsors', protect, requireRoles('organizer'), addSponsor);
 
 export default router;

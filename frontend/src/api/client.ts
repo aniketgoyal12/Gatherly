@@ -30,12 +30,15 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue = [];
 };
 
-// Request Interceptor: Attach Access Token from localStorage
+// Request Interceptor: Attach Access Token & handle multipart FormData boundaries
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = localStorage.getItem('gatherly_token');
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
     }
     return config;
   },
@@ -108,7 +111,13 @@ apiClient.interceptors.response.use(
 
     const errorData = error.response?.data;
     const message = errorData?.message || error.message || 'An error occurred with the request';
-    return Promise.reject(new Error(message));
+    const enrichedError = new Error(message) as Error & {
+      response?: AxiosError<ApiResponse>['response'];
+      status?: number;
+    };
+    enrichedError.response = error.response;
+    enrichedError.status = error.response?.status;
+    return Promise.reject(enrichedError);
   }
 );
 

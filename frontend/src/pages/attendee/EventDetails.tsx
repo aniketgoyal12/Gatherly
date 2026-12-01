@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { getPosterForEvent } from '@/utils/media';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -138,25 +139,12 @@ export const EventDetails: React.FC = () => {
 
       {/* Hero Banner Section */}
       <div className="relative w-full h-64 sm:h-96 rounded-3xl overflow-hidden shadow-xl bg-gradient-to-r from-navy-950 via-navy-900 to-navy-800 border border-navy-800">
-        {event.bannerUrl ? (
-          <img
-            src={event.bannerUrl}
-            alt={event.title}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 text-cream-100">
-            <div className="w-16 h-16 rounded-2xl bg-coral-500/20 text-coral-400 flex items-center justify-center mb-3 border border-coral-500/30">
-              <Sparkles className="w-8 h-8" />
-            </div>
-            <span className="text-xs font-bold uppercase tracking-widest text-coral-400">
-              {event.category}
-            </span>
-            <h1 className="text-2xl sm:text-4xl font-black text-white max-w-2xl mt-2 leading-tight">
-              {event.title}
-            </h1>
-          </div>
-        )}
+        <img
+          src={getPosterForEvent(event.bannerUrl, event.category, event.title)}
+          alt={event.title}
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/25" />
 
         {/* Floating Top Badges */}
         <div className="absolute top-4 left-4 flex items-center gap-2">

@@ -117,7 +117,7 @@ Physical locations and seating capacity metadata.
 
 - **Indexes:** `{ city: 1 }`, `{ coordinates: "2dsphere" }`
 - **Relationships:** Referenced by `events.venueId`.
-- **Status:** Planned
+- **Status:** Done
 
 ---
 

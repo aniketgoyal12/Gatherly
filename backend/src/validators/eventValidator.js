@@ -9,6 +9,7 @@ export const createEventSchema = z.object({
   endDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid end date' }),
   capacity: z.number().int().positive('Capacity must be greater than 0'),
   ticketPrice: z.number().min(0, 'Ticket price cannot be negative').default(0),
+  bannerUrl: z.string().trim().max(1000, 'Banner URL is too long').optional().nullable(),
 });
 
 export const updateEventSchema = createEventSchema.partial();

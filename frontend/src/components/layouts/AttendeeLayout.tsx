@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { getDefaultHomeForRole } from '@/utils/roleRouting';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
   Compass,
   Ticket,
+  LayoutDashboard,
   Bell,
   LogOut,
   Menu,
@@ -19,25 +21,41 @@ export const AttendeeLayout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isActive = (path: string) => location.pathname === path;
+  const isAttendee = !user || user.role === 'attendee';
+  const roleWorkspaceHref = user ? getDefaultHomeForRole(user.role) : '/';
+  const roleWorkspaceLabel =
+    user?.role === 'organizer'
+      ? 'Organizer Hub'
+      : user?.role === 'super_admin'
+      ? 'Admin Console'
+      : user?.role === 'staff'
+      ? 'Staff Station'
+      : 'My Tickets';
 
   const handleLogout = async () => {
     await logout();
-    navigate('/');
+    navigate('/', { replace: true, state: null });
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-cream-100 text-navy-950 font-sans selection:bg-coral-500 selection:text-white">
       {/* Fixed Dark Chrome Sticky Navbar */}
       <header className="sticky top-0 z-50 bg-chrome/95 backdrop-blur-md border-b border-chrome-border text-chrome-fg shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 sm:px-6 lg:px-10">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-8">
               <Link to="/" className="flex items-center gap-2.5 group">
                 <img
-                  src="/logo.png"
-                  alt="Gatherly Logo"
-                  className="h-9 w-auto object-contain rounded-xl bg-[#FDFBF7] px-2.5 py-1 transition-transform group-hover:scale-102"
+                  src="/logo-icon.webp"
+                  alt="Gatherly"
+                  width={32}
+                  height={32}
+                  decoding="async"
+                  className="w-8 h-8 rounded-xl object-contain shrink-0 shadow-xs border border-chrome-border"
                 />
+                <span className="text-base font-extrabold tracking-tight text-white whitespace-nowrap">
+                  Gatherly<span className="text-coral-500">.</span>
+                </span>
               </Link>
 
               <nav className="hidden md:flex items-center gap-1">
@@ -58,15 +76,25 @@ export const AttendeeLayout: React.FC = () => {
                   <Compass className="w-3.5 h-3.5 text-coral-400" />
                   <span>Discover</span>
                 </Link>
-                <Link
-                  to="/my-tickets"
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                    isActive('/my-tickets') ? 'bg-chrome-elevated text-white shadow-xs' : 'text-chrome-muted hover:text-white hover:bg-chrome-elevated/60'
-                  }`}
-                >
-                  <Ticket className="w-3.5 h-3.5 text-coral-400" />
-                  <span>My Tickets</span>
-                </Link>
+                {isAttendee ? (
+                  <Link
+                    to="/my-tickets"
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                      isActive('/my-tickets') ? 'bg-chrome-elevated text-white shadow-xs' : 'text-chrome-muted hover:text-white hover:bg-chrome-elevated/60'
+                    }`}
+                  >
+                    <Ticket className="w-3.5 h-3.5 text-coral-400" />
+                    <span>My Tickets</span>
+                  </Link>
+                ) : (
+                  <Link
+                    to={roleWorkspaceHref}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors text-chrome-muted hover:text-white hover:bg-chrome-elevated/60"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5 text-coral-400" />
+                    <span>{roleWorkspaceLabel}</span>
+                  </Link>
+                )}
               </nav>
             </div>
 
@@ -149,16 +177,26 @@ export const AttendeeLayout: React.FC = () => {
               >
                 Discover Events
               </Link>
-              <Link
-                to="/my-tickets"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={isActive('/my-tickets') ? 'page' : undefined}
-                className={`block px-3 py-2 rounded-xl text-sm font-semibold ${
-                  isActive('/my-tickets') ? 'bg-chrome-elevated text-white' : 'text-chrome-muted hover:bg-chrome-elevated'
-                }`}
-              >
-                My Tickets
-              </Link>
+              {isAttendee ? (
+                <Link
+                  to="/my-tickets"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-current={isActive('/my-tickets') ? 'page' : undefined}
+                  className={`block px-3 py-2 rounded-xl text-sm font-semibold ${
+                    isActive('/my-tickets') ? 'bg-chrome-elevated text-white' : 'text-chrome-muted hover:bg-chrome-elevated'
+                  }`}
+                >
+                  My Tickets
+                </Link>
+              ) : (
+                <Link
+                  to={roleWorkspaceHref}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-xl text-sm font-semibold text-coral-400 hover:bg-chrome-elevated"
+                >
+                  {roleWorkspaceLabel}
+                </Link>
+              )}
               <Link
                 to="/profile"
                 onClick={() => setMobileMenuOpen(false)}
@@ -199,7 +237,7 @@ export const AttendeeLayout: React.FC = () => {
 
       {/* Footer */}
       <footer className="bg-chrome border-t border-chrome-border text-chrome-muted py-6 text-center text-xs">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-chrome-subtle-fg">
+        <div className="w-full px-4 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-chrome-subtle-fg">
           <p>© 2026 Gatherly Platform. All rights reserved.</p>
           <div className="flex items-center gap-1">
             <span>Built with</span>

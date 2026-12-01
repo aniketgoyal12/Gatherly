@@ -4,10 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gatherly | AI-Powered Event Planning & Management Platform</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#080D1A" />
+    <meta
+      name="description"
+      content="Discover concerts, tech hackathons, hands-on workshops, and campus events near you on Gatherly with instant QR passes and AI event planning."
+    />
+    <title>Gatherly | Live Event Discovery, QR Ticketing & AI Event Studio</title>
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="/posters/ai-hackathon.webp"
+      fetchpriority="high"
+    />
     <script>
       (function () {
         try {
@@ -21,9 +30,45 @@
         } catch (e) {}
       })();
     </script>
+    <style id="boot-shell-style">
+      body{margin:0;background:#FDFBF7;color:#080D1A;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+      .dark body{background:#080D1A;color:#F7F3E9}
+      .boot-nav{height:64px;border-bottom:1px solid #EEE7D7;background:#FFFFFF;display:flex;align-items:center;padding:0 16px}
+      .dark .boot-nav{background:#0D1527;border-color:#1E2D4C}
+      .boot-brand{font-weight:900;font-size:18px;letter-spacing:-0.02em}
+      .boot-dot{color:#FF6B5B}
+      .boot-sub{height:43px;border-bottom:1px solid #F7F3E9;background:#FFFFFF}
+      .dark .boot-sub{background:#0D1527;border-color:#1E2D4C}
+      .boot-wrap{padding:24px 16px 0}
+      @media(min-width:640px){.boot-wrap,.boot-nav{padding-left:24px;padding-right:24px}}
+      @media(min-width:1024px){.boot-wrap,.boot-nav{padding-left:40px;padding-right:40px}}
+      .boot-hero{position:relative;border-radius:24px;overflow:hidden;background:#080D1A;color:#fff;height:360px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #1E2D4C;box-sizing:border-box}
+      @media(min-width:640px){.boot-hero{height:380px;padding:32px}}
+      .boot-hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}
+      .boot-hero-scrim{position:absolute;inset:0;background:linear-gradient(90deg,#080D1A 0%,rgba(8,13,26,.85) 55%,rgba(8,13,26,.35) 100%)}
+      .boot-pill{position:relative;z-index:1;display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;background:#C63727;color:#fff;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;width:max-content}
+      .boot-body{position:relative;z-index:1;max-width:560px}
+      .boot-h1{margin:0 0 8px;font-size:24px;line-height:1.15;font-weight:900;letter-spacing:-0.02em}
+      @media(min-width:640px){.boot-h1{font-size:36px}}
+      .boot-p{margin:0;font-size:13px;color:#EEE7D7;opacity:.9}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-nav"><span class="boot-brand">Gatherly<span class="boot-dot">.</span></span></div>
+      <div class="boot-sub"></div>
+      <div class="boot-wrap">
+        <div class="boot-hero">
+          <img class="boot-hero-bg" src="/posters/ai-hackathon.webp" alt="Gatherly Spotlight" width="900" height="506" fetchpriority="high" decoding="async" />
+          <div class="boot-hero-scrim"></div>
+          <span class="boot-pill">Spotlight</span>
+          <div class="boot-body">
+            <h1 class="boot-h1">Discover Live Experiences on Gatherly</h1>
+            <p class="boot-p">Live tech summits, indie music festivals, and campus workshops with instant QR passes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

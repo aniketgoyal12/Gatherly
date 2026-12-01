@@ -11,8 +11,8 @@ import { checkInSchema } from '../validators/ticketValidator.js';
 
 const router = Router();
 
-router.get('/my-tickets', protect, getMyTickets);
-router.post('/check-in', protect, requireRoles('staff', 'organizer', 'super_admin'), validate(checkInSchema), checkInTicket);
+router.get('/my-tickets', protect, requireRoles('attendee'), getMyTickets);
+router.post('/check-in', protect, requireRoles('staff'), validate(checkInSchema), checkInTicket);
 router.get('/staff/assigned-events', protect, requireRoles('staff'), getAssignedStaffEvents);
 
 export default router;

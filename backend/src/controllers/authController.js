@@ -10,6 +10,78 @@ import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '.
 const resetTokenStore = new Map();
 const emailVerificationStore = new Map();
 
+const extractPhoneDigits = (raw = '') => String(raw).replace(/\D/g, '');
+
+const buildPhoneMatchRegex = (digits) => {
+  const target = digits.length > 10 ? digits.slice(-10) : digits;
+  return new RegExp(`^(\\+?91|0)?\\D*${target.split('').join('\\D*')}$`);
+};
+
+const findUserByIdentifier = async (rawIdentifier) => {
+  const trimmed = String(rawIdentifier || '').trim();
+  if (!trimmed) return { user: null, identifierType: 'email' };
+
+  if (trimmed.includes('@')) {
+    const lower = trimmed.toLowerCase();
+    const normalizedEmail = lower.replace(/@gatherly\.test$/, '@gatherly.com');
+    const user = await User.findOne({
+      $or: [{ email: lower }, { email: normalizedEmail }],
+    });
+    return { user, identifierType: 'email', normalizedValue: lower };
+  }
+
+  const digits = extractPhoneDigits(trimmed);
+  if (digits.length < 10) {
+    throw new ApiError(400, 'Please enter a valid 10-digit mobile number or email address.');
+  }
+  const last10 = digits.slice(-10);
+  const user = await User.findOne({
+    $or: [{ phone: trimmed }, { phone: { $regex: buildPhoneMatchRegex(last10) } }],
+  });
+  return { user, identifierType: 'phone', normalizedValue: `+91 ${last10.slice(0, 5)} ${last10.slice(5)}` };
+};
+
+/**
+ * Check whether an Email or Phone Number already has an account (/api/v1/auth/check-identifier)
+ */
+export const checkIdentifier = asyncHandler(async (req, res) => {
+  const { identifier } = req.body;
+  const { user, identifierType, normalizedValue } = await findUserByIdentifier(identifier);
+
+  if (!user) {
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        {
+          exists: false,
+          identifierType,
+          normalizedValue,
+        },
+        'No account found for this identifier. Redirect to sign up.'
+      )
+    );
+  }
+
+  if (user.accountStatus === 'suspended') {
+    throw new ApiError(403, 'Your account has been suspended. Please contact platform support.');
+  }
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        exists: true,
+        identifierType,
+        displayName: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+      },
+      'Account found. Proceed to password verification.'
+    )
+  );
+});
+
 /**
  * Register User (Workflow 2)
  * Attendees sign up directly. Organizers sign up directly with accountStatus active.
@@ -28,6 +100,22 @@ export const register = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'Email is already registered. Please log in.');
   }
 
+  // Optional duplicate phone check
+  let normalizedPhone = phone ? String(phone).trim() : null;
+  if (normalizedPhone) {
+    const digits = extractPhoneDigits(normalizedPhone);
+    if (digits.length >= 10) {
+      const last10 = digits.slice(-10);
+      const existingPhoneUser = await User.findOne({
+        phone: { $regex: buildPhoneMatchRegex(last10) },
+      });
+      if (existingPhoneUser) {
+        throw new ApiError(409, 'Mobile number is already linked to an account. Please log in.');
+      }
+      normalizedPhone = `+91 ${last10.slice(0, 5)} ${last10.slice(5)}`;
+    }
+  }
+
   // 2. Hash password with bcrypt
   const salt = await bcrypt.genSalt(12);
   const passwordHash = await bcrypt.hash(password, salt);
@@ -41,7 +129,7 @@ export const register = asyncHandler(async (req, res) => {
     name,
     email: email.toLowerCase(),
     passwordHash,
-    phone: phone || null,
+    phone: normalizedPhone,
     role: userRole,
     interests: interests || [],
     accountStatus: 'active',
@@ -85,18 +173,16 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 /**
- * Login User (Workflow 2)
+ * Login User (Supports Email or Mobile Number) (Workflow 2)
  */
 export const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, identifier, password } = req.body;
+  const loginIdentifier = (identifier || email || '').trim();
 
-  // 1. Check credentials (supports .test alias for seeded accounts)
-  const normalizedEmail = email.toLowerCase().replace(/@gatherly\.test$/, '@gatherly.com');
-  const user = await User.findOne({
-    $or: [{ email: email.toLowerCase() }, { email: normalizedEmail }],
-  });
+  // 1. Check credentials by email or mobile number (supports .test alias for seeded accounts)
+  const { user } = await findUserByIdentifier(loginIdentifier);
   if (!user) {
-    throw new ApiError(401, 'Invalid email or password');
+    throw new ApiError(401, 'Invalid credentials. Account not found.');
   }
 
   let isPasswordValid = await bcrypt.compare(password, user.passwordHash);
@@ -106,7 +192,7 @@ export const login = asyncHandler(async (req, res) => {
   }
 
   if (!isPasswordValid) {
-    throw new ApiError(401, 'Invalid email or password');
+    throw new ApiError(401, 'Invalid password. Please try again.');
   }
 
   // 2. Check if account is suspended
@@ -372,6 +458,7 @@ export const getMe = asyncHandler(async (req, res) => {
 });
 
 export default {
+  checkIdentifier,
   register,
   login,
   logout,

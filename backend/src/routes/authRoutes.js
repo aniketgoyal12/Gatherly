@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  checkIdentifier,
   register,
   login,
   logout,
@@ -15,6 +16,7 @@ import { protect } from '../middleware/authMiddleware.js';
 import { validate } from '../middleware/validateMiddleware.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
 import {
+  checkIdentifierSchema,
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
@@ -26,6 +28,7 @@ import {
 
 const router = Router();
 
+router.post('/check-identifier', authLimiter, validate(checkIdentifierSchema), checkIdentifier);
 router.post('/register', authLimiter, validate(registerSchema), register);
 router.post('/login', authLimiter, validate(loginSchema), login);
 router.post('/logout', protect, logout);

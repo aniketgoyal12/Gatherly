@@ -21,7 +21,7 @@ export const setBudget = asyncHandler(async (req, res) => {
   }
 
   // Ownership verification
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not have permission to manage budget for this event');
   }
 
@@ -51,6 +51,15 @@ export const addActualExpense = asyncHandler(async (req, res) => {
 
   if (!eventId) {
     throw new ApiError(400, 'Event ID is required');
+  }
+
+  const event = await Event.findById(eventId);
+  if (!event) {
+    throw new ApiError(404, 'Event not found');
+  }
+
+  if (event.organizerId.toString() !== req.user._id.toString()) {
+    throw new ApiError(403, 'Forbidden: You do not have permission to manage expenses for this event');
   }
 
   const budget = await Budget.findOne({ eventId });
@@ -93,6 +102,15 @@ export const addActualExpense = asyncHandler(async (req, res) => {
  */
 export const getBudgetByEvent = asyncHandler(async (req, res) => {
   const eventId = req.params.eventId || req.params.id;
+  const event = await Event.findById(eventId);
+  if (!event) {
+    throw new ApiError(404, 'Event not found');
+  }
+
+  if (event.organizerId.toString() !== req.user._id.toString()) {
+    throw new ApiError(403, 'Forbidden: You do not have permission to view budget for this event');
+  }
+
   const budget = await Budget.findOne({ eventId });
   if (!budget) {
     return res.status(200).json(new ApiResponse(200, { budget: null }, 'No budget defined yet for this event'));

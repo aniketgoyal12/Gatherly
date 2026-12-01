@@ -7,8 +7,19 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (email: string, password?: string) => Promise<User>;
-  register: (name: string, email: string, password: string, role?: UserRole) => Promise<User>;
+  isLoggingOut: boolean;
+  authModalOpen: boolean;
+  authModalReturnUrl: string | null;
+  openAuthModal: (returnUrl?: string | null) => void;
+  closeAuthModal: () => void;
+  login: (identifier: string, password?: string) => Promise<User>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    role?: UserRole,
+    phone?: string
+  ) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<User | null>;
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
@@ -31,6 +42,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authModalReturnUrl, setAuthModalReturnUrl] = useState<string | null>(null);
+
+  const openAuthModal = useCallback((returnUrl?: string | null) => {
+    setAuthModalReturnUrl(returnUrl || null);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthModalReturnUrl(null);
+  }, []);
 
   // Sync / refresh user profile from backend
   const refreshUser = useCallback(async (): Promise<User | null> => {
@@ -44,7 +68,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       return null;
     } catch {
-      // If token is invalid or endpoint fails, keep local cache or clear if unauthorized
+      if (!localStorage.getItem('gatherly_token')) {
+        setUser(null);
+        setToken(null);
+      }
       return null;
     }
   }, []);
@@ -66,12 +93,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, [refreshUser]);
 
-  const login = async (email: string, password = 'Password@123'): Promise<User> => {
+  const login = async (identifier: string, password = 'Password@123'): Promise<User> => {
     setLoading(true);
     try {
+      const payload = identifier.includes('@')
+        ? { email: identifier, identifier, password }
+        : { identifier, password };
+
       const res = await apiClient.post<ApiResponse<{ user: User; token: string; accessToken?: string }>>(
         '/auth/login',
-        { email, password }
+        payload
       );
 
       const responseData = res.data?.data;
@@ -97,13 +128,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     name: string,
     email: string,
     password = 'password123',
-    role: UserRole = 'attendee'
+    role: UserRole = 'attendee',
+    phone?: string
   ): Promise<User> => {
     setLoading(true);
     try {
       const res = await apiClient.post<ApiResponse<{ user: User; token: string; accessToken?: string }>>(
         '/auth/register',
-        { name, email, password, role }
+        {
+          name,
+          email,
+          password,
+          role,
+          ...(phone ? { phone } : {}),
+        }
       );
 
       const responseData = res.data?.data;
@@ -126,6 +164,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async (): Promise<void> => {
+    setIsLoggingOut(true);
+    setAuthModalOpen(false);
+    setAuthModalReturnUrl(null);
     try {
       await apiClient.post('/auth/logout', {});
     } catch {
@@ -135,6 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(null);
       localStorage.removeItem('gatherly_user');
       localStorage.removeItem('gatherly_token');
+      setTimeout(() => setIsLoggingOut(false), 150);
     }
   };
 
@@ -145,6 +187,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         isAuthenticated: !!user,
         loading,
+        isLoggingOut,
+        authModalOpen,
+        authModalReturnUrl,
+        openAuthModal,
+        closeAuthModal,
         login,
         register,
         logout,

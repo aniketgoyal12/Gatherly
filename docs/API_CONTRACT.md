@@ -56,8 +56,9 @@ Authorization: Bearer <jwt_access_token>
 
 | Method | Endpoint | Role Allowed | Request Body | Response Data Summary | Status Codes | Status |
 | :---: | :--- | :--- | :--- | :--- | :---: | :---: |
+| `POST` | `/auth/check-identifier` | Public | `{ identifier }` (Email or Phone) | `{ exists, identifierType, displayName?, email? }` | `200`, `400`, `403` | Done |
 | `POST` | `/auth/register` | Public | `{ name, email, password, phone?, role?: "organizer" \| "attendee" }` | `{ user: { id, name, email, phone, role, accountStatus }, accessToken }` | `201`, `400`, `409` | Done |
-| `POST` | `/auth/login` | Public | `{ email, password }` | `{ user: { id, name, email, role, phone, mustChangePassword }, accessToken, redirectDashboard }` | `200`, `400`, `401`, `403` | Done |
+| `POST` | `/auth/login` | Public | `{ email? \| identifier?, password }` | `{ user: { id, name, email, role, phone, mustChangePassword }, accessToken, redirectDashboard }` | `200`, `400`, `401`, `403` | Done |
 | `POST` | `/auth/logout` | Authenticated | None | `{ message: "Logged out successfully" }` | `200`, `401` | Done |
 | `POST` | `/auth/refresh-token` | Public (Cookie) | `{ refreshToken }` (or via cookie) | `{ accessToken: "new_jwt_string" }` | `200`, `401`, `403` | Done |
 | `GET` | `/auth/me` | Authenticated | None | `{ user: { id, name, email, role, phone, interests } }` | `200`, `401` | Done |
@@ -75,7 +76,7 @@ Event status state machine: `draft` -> `pending_approval` -> `published` / `reje
 
 | Method | Endpoint | Role Allowed | Request Body | Response Data Summary | Status Codes | Status |
 | :---: | :--- | :--- | :--- | :--- | :---: | :---: |
-| `GET` | `/events` | Public | Query: `?page=1&limit=10&search=&q=&category=&status=published` | `{ events: [ ... ], pagination: { total, pages, page } }` | `200` | Done |
+| `GET` | `/events` | Public | Query: `?page=1&limit=10&search=&q=&category=&lat=&lng=&radiusKm=&city=&status=published` | `{ events: [ ... ], pagination: { total, pages, page }, locationFilter }` | `200` | Done |
 | `GET` | `/events/:id` | Public | None | `{ event: { id, title, description, venueId, organizerId, status, ticketPrice } }` | `200`, `404` | Done |
 | `POST` | `/events` | Organizer, Admin | `{ title, description, category, startDate, endDate, venueId?, capacity, ticketPrice? }` | `{ event: { id, status: "draft" } }` | `201`, `400`, `403` | Done |
 | `PUT` | `/events/:id` | Organizer (Owner), Admin | `{ title?, description?, startDate?, endDate?, capacity?, ticketPrice? }` | `{ event: { updatedEvent } }` (Only draft/rejected) | `200`, `400`, `403`, `404` | Done |

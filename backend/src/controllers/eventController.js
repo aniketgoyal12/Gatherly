@@ -12,11 +12,55 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { emitToRoom } from '../config/socket.js';
 import { uploadBufferToCloudinary, deleteFromCloudinary } from '../config/cloudinary.js';
 
+const CATEGORY_ALIASES = {
+  tech: '^(tech|technology)$',
+  technology: '^(tech|technology)$',
+  music: '^(music|music\\s*&\\s*arts|arts)$',
+  'music & arts': '^(music|music\\s*&\\s*arts|arts)$',
+  workshop: '^(workshop|workshops)$',
+  workshops: '^(workshop|workshops)$',
+};
+
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const buildCategoryRegex = (category) => {
+  const key = String(category).trim().toLowerCase();
+  if (CATEGORY_ALIASES[key]) {
+    return new RegExp(CATEGORY_ALIASES[key], 'i');
+  }
+  return new RegExp(escapeRegex(category.trim()), 'i');
+};
+
+const haversineDistanceKm = (lat1, lng1, lat2, lng2) => {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+};
+
 /**
- * Public Discovery: Search & Filter Events (Workflow 5)
+ * Public Discovery: Search & Filter Events (Workflow 5 + Location Near Me)
  */
 export const getEvents = asyncHandler(async (req, res) => {
-  const { search, q, category, startDate, endDate, status = 'published', page = 1, limit = 10 } = req.query;
+  const {
+    search,
+    q,
+    category,
+    startDate,
+    endDate,
+    lat,
+    lng,
+    radiusKm,
+    city,
+    status = 'published',
+    page = 1,
+    limit = 10,
+  } = req.query;
   const searchTerm = search || q;
 
   const query = {};
@@ -29,7 +73,7 @@ export const getEvents = asyncHandler(async (req, res) => {
   }
 
   if (category && category !== 'All') {
-    query.category = { $regex: new RegExp(category, 'i') };
+    query.category = { $regex: buildCategoryRegex(category) };
   }
 
   if (searchTerm) {
@@ -42,14 +86,124 @@ export const getEvents = asyncHandler(async (req, res) => {
     if (endDate) query.startDate.$lte = new Date(endDate);
   }
 
-  const skip = (parseInt(page) - 1) * parseInt(limit);
-  const total = await Event.countDocuments(query);
-  const events = await Event.find(query)
-    .populate('venueId', 'name address capacity facilities')
-    .populate('organizerId', 'name email')
-    .sort({ startDate: 1 })
-    .skip(skip)
-    .limit(parseInt(limit));
+  const parsedLat = parseFloat(lat);
+  const parsedLng = parseFloat(lng);
+  const hasCoords =
+    lat !== undefined &&
+    lng !== undefined &&
+    lat !== '' &&
+    lng !== '' &&
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng);
+
+  const parsedRadiusKm =
+    radiusKm && !['all', 'any'].includes(String(radiusKm).toLowerCase())
+      ? parseFloat(radiusKm)
+      : null;
+
+  // 1. Optional City Filter
+  let venueIdFilter = null;
+  if (city && String(city).trim() && String(city).trim().toLowerCase() !== 'all') {
+    const cityRegex = new RegExp(escapeRegex(String(city).trim()), 'i');
+    const cityVenues = await Venue.find({
+      $or: [{ city: cityRegex }, { address: cityRegex }],
+    }).select('_id');
+    venueIdFilter = cityVenues.map((v) => v._id);
+  }
+
+  // 2. Geospatial Nearby Venue Filter & Distance Mapping
+  const venueDistanceMap = new Map();
+  if (hasCoords) {
+    const maxRadiusKm = parsedRadiusKm && parsedRadiusKm > 0 ? parsedRadiusKm : null;
+    let candidateVenues = [];
+
+    try {
+      const geoQuery = {
+        ...(venueIdFilter ? { _id: { $in: venueIdFilter } } : {}),
+        coordinates: {
+          $nearSphere: {
+            $geometry: { type: 'Point', coordinates: [parsedLng, parsedLat] },
+            ...(maxRadiusKm ? { $maxDistance: maxRadiusKm * 1000 } : {}),
+          },
+        },
+      };
+      candidateVenues = await Venue.find(geoQuery).select('_id coordinates');
+    } catch {
+      // Fallback to in-memory Haversine if 2dsphere index is still building
+      const allVenues = await Venue.find(
+        venueIdFilter ? { _id: { $in: venueIdFilter } } : {}
+      ).select('_id coordinates');
+      candidateVenues = allVenues.filter((v) => {
+        const coords = v.coordinates?.coordinates;
+        if (!Array.isArray(coords) || coords.length !== 2) return false;
+        const d = haversineDistanceKm(parsedLat, parsedLng, coords[1], coords[0]);
+        return !maxRadiusKm || d <= maxRadiusKm;
+      });
+    }
+
+    const nearbyVenueIds = [];
+    for (const v of candidateVenues) {
+      const coords = v.coordinates?.coordinates;
+      if (Array.isArray(coords) && coords.length === 2) {
+        const dist = haversineDistanceKm(parsedLat, parsedLng, coords[1], coords[0]);
+        venueDistanceMap.set(v._id.toString(), dist);
+        nearbyVenueIds.push(v._id);
+      }
+    }
+
+    if (maxRadiusKm) {
+      venueIdFilter = nearbyVenueIds;
+    }
+  }
+
+  if (venueIdFilter !== null) {
+    query.venueId = { $in: venueIdFilter };
+  }
+
+  const pageNum = Math.max(1, parseInt(page) || 1);
+  const limitNum = Math.max(1, parseInt(limit) || 10);
+  const skip = (pageNum - 1) * limitNum;
+
+  let events = [];
+  let total = 0;
+
+  if (hasCoords) {
+    // Sort by closest venue distance when user coordinates are active
+    const allMatched = await Event.find(query)
+      .populate('venueId', 'name address city coordinates capacity facilities')
+      .populate('organizerId', 'name email')
+      .sort({ startDate: 1 });
+
+    const enriched = allMatched.map((ev) => {
+      const obj = ev.toObject();
+      const vIdStr = obj.venueId?._id?.toString();
+      let dist = vIdStr ? venueDistanceMap.get(vIdStr) ?? null : null;
+      if (dist === null && Array.isArray(obj.venueId?.coordinates?.coordinates)) {
+        const [vLng, vLat] = obj.venueId.coordinates.coordinates;
+        dist = haversineDistanceKm(parsedLat, parsedLng, vLat, vLng);
+      }
+      obj.distanceKm = dist;
+      return obj;
+    });
+
+    enriched.sort((a, b) => {
+      if (a.distanceKm === null && b.distanceKm === null) return 0;
+      if (a.distanceKm === null) return 1;
+      if (b.distanceKm === null) return -1;
+      return a.distanceKm - b.distanceKm;
+    });
+
+    total = enriched.length;
+    events = enriched.slice(skip, skip + limitNum);
+  } else {
+    total = await Event.countDocuments(query);
+    events = await Event.find(query)
+      .populate('venueId', 'name address city coordinates capacity facilities')
+      .populate('organizerId', 'name email')
+      .sort({ startDate: 1 })
+      .skip(skip)
+      .limit(limitNum);
+  }
 
   return res.status(200).json(
     new ApiResponse(
@@ -58,8 +212,15 @@ export const getEvents = asyncHandler(async (req, res) => {
         events,
         pagination: {
           total,
-          page: parseInt(page),
-          pages: Math.ceil(total / parseInt(limit)),
+          page: pageNum,
+          pages: Math.ceil(total / limitNum),
+        },
+        locationFilter: {
+          active: hasCoords || Boolean(city && city !== 'All'),
+          lat: hasCoords ? parsedLat : null,
+          lng: hasCoords ? parsedLng : null,
+          radiusKm: parsedRadiusKm,
+          city: city || null,
         },
       },
       'Events fetched successfully'
@@ -88,7 +249,17 @@ export const getEventById = asyncHandler(async (req, res) => {
  * Create Event (Saved as Draft) (Workflow 6)
  */
 export const createEvent = asyncHandler(async (req, res) => {
-  const { title, description, category, venueId, startDate, endDate, capacity, ticketPrice } = req.body;
+  const {
+    title,
+    description,
+    category,
+    venueId,
+    startDate,
+    endDate,
+    capacity,
+    ticketPrice,
+    bannerUrl,
+  } = req.body;
 
   // Validate venue exists if provided
   if (venueId) {
@@ -111,6 +282,7 @@ export const createEvent = asyncHandler(async (req, res) => {
     endDate: new Date(endDate),
     capacity,
     ticketPrice: ticketPrice || 0,
+    bannerUrl: bannerUrl || null,
     status: 'draft',
   });
 
@@ -130,12 +302,12 @@ export const updateEvent = asyncHandler(async (req, res) => {
   }
 
   // Ownership verification
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not have permission to edit this event');
   }
 
   // State guard: Organizers cannot modify published or completed events directly
-  if (req.user.role !== 'super_admin' && !['draft', 'rejected'].includes(event.status)) {
+  if (!['draft', 'rejected'].includes(event.status)) {
     throw new ApiError(
       400,
       `Cannot edit event with status '${event.status}'. Only draft or rejected events can be edited.`
@@ -248,7 +420,7 @@ export const cancelEvent = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this event');
   }
 
@@ -301,6 +473,10 @@ export const completeEvent = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
+  if (event.organizerId.toString() !== req.user._id.toString()) {
+    throw new ApiError(403, 'Forbidden: You do not own this event');
+  }
+
   event.status = 'completed';
   await event.save();
 
@@ -328,7 +504,7 @@ export const uploadEventBanner = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not have permission to update this event banner');
   }
 
@@ -376,7 +552,7 @@ export const getEventStaff = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this event');
   }
 
@@ -403,7 +579,7 @@ export const assignStaffToEvent = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this event');
   }
 
@@ -475,7 +651,7 @@ export const removeStaffFromEvent = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  if (event.organizerId.toString() !== req.user._id.toString() && req.user.role !== 'super_admin') {
+  if (event.organizerId.toString() !== req.user._id.toString()) {
     throw new ApiError(403, 'Forbidden: You do not own this event');
   }
 
