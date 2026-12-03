@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { CheckCircle2, Ticket, ArrowRight, Home } from 'lucide-react';
+import { CheckCircle2, Ticket, Home } from 'lucide-react';
 
 export const PaymentSuccess: React.FC = () => {
   const [searchParams] = useSearchParams();

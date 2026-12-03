@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '@/api/client';
+import { useToast } from '@/context/ToastContext';
 import type { AuditLog } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 
 export const ReportsAnalytics: React.FC = () => {
+  const toast = useToast();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export const ReportsAnalytics: React.FC = () => {
   // Client-Side CSV Export
   const handleExportCSV = () => {
     if (filteredLogs.length === 0) {
-      alert('No audit logs available to export.');
+      toast.info('No audit logs available to export.');
       return;
     }
 

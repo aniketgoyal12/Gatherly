@@ -906,18 +906,18 @@ export const HomeDiscovery: React.FC = () => {
                 Hosting a Summit, College Fest, or Workshop?
               </h3>
               <p className="text-xs text-chrome-subtle-fg">
-                Generate schedules and budgets with Gatherly AI, assign gate scanners, and verify QR tickets offline-ready.
+                Publish tickets directly or float competitive tenders to verified agencies, assign gate scanners, and verify QR tickets offline-ready.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Button
-                to="/organizer/ai-planner"
+                to="/tenders"
                 variant="outline"
                 size="sm"
-                leftIcon={<Sparkles className="w-3.5 h-3.5 text-coral-400" />}
+                leftIcon={<Briefcase className="w-3.5 h-3.5 text-coral-400" />}
                 className="border-chrome-hover text-white hover:bg-chrome-subtle rounded-full"
               >
-                AI Event Studio
+                Open Event Tenders
               </Button>
               <Button
                 to="/organizer/create-event"

@@ -9,11 +9,8 @@ import { Badge } from '@/components/ui/Badge';
 import type { Event, ApiResponse } from '@/types';
 import {
   Ticket,
-  Calendar,
-  MapPin,
   CheckCircle2,
   AlertCircle,
-  Clock,
   ArrowRight,
   ArrowLeft,
   ShieldCheck,

@@ -71,7 +71,7 @@ export const EventAnalytics: React.FC = () => {
   // Event Selector State
   const [events, setEvents] = useState<Event[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>(urlEventId);
-  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [, setIsLoadingEvents] = useState(false);
 
   // Analytics State
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -132,8 +132,6 @@ export const EventAnalytics: React.FC = () => {
     setSelectedEventId(id);
     setSearchParams({ eventId: id });
   };
-
-  const selectedEvent = events.find((ev) => (ev._id || ev.id) === selectedEventId);
 
   // KPI Computations
   const totalRegistrations = analytics?.totalRegistrations || 0;

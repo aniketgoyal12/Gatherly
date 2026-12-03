@@ -7,6 +7,8 @@ export const getDefaultHomeForRole = (role: UserRole): string => {
   switch (role) {
     case 'organizer':
       return '/organizer/dashboard';
+    case 'vendor':
+      return '/vendor/dashboard';
     case 'super_admin':
       return '/admin/dashboard';
     case 'staff':
@@ -28,15 +30,19 @@ export const isRouteAllowedForRole = (targetUrl: string, role: UserRole): boolea
     return false;
   }
 
-  if (path.startsWith('/admin')) {
+  if (path === '/admin' || path.startsWith('/admin/')) {
     return role === 'super_admin';
   }
 
-  if (path.startsWith('/organizer')) {
+  if (path === '/organizer' || path.startsWith('/organizer/')) {
     return role === 'organizer';
   }
 
-  if (path.startsWith('/staff')) {
+  if (path === '/vendor' || path.startsWith('/vendor/')) {
+    return role === 'vendor';
+  }
+
+  if (path === '/staff' || path.startsWith('/staff/')) {
     return role === 'staff';
   }
 

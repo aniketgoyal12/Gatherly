@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { apiClient } from '@/api/client';
 import { getPosterForEvent } from '@/utils/media';
+import { isRequestCanceled } from '@/utils/formatters';
 import { useLocationFilter, POPULAR_CITIES } from '@/context/LocationContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -15,7 +16,6 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Ticket,
   X,
   Users,
   Navigation,
@@ -118,52 +118,63 @@ export const SearchResults: React.FC = () => {
     setSearchParams(paramsObj);
   };
 
-  const fetchFilteredEvents = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string | number> = {
-        page,
-        limit: 9,
-        status: 'published',
-      };
+  const fetchFilteredEvents = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      try {
+        const params: Record<string, string | number> = {
+          page,
+          limit: 9,
+          status: 'published',
+        };
 
-      if (query.trim()) params.search = query.trim();
-      if (activeCategory !== 'All') params.category = activeCategory;
-      if (mode === 'gps' && coords) {
-        params.lat = coords.lat;
-        params.lng = coords.lng;
-        if (radiusKm > 0) params.radiusKm = radiusKm;
-      } else if (mode === 'city' && city !== 'All Cities') {
-        params.city = city;
+        if (query.trim()) params.search = query.trim();
+        if (activeCategory !== 'All') params.category = activeCategory;
+        if (mode === 'gps' && coords) {
+          params.lat = coords.lat;
+          params.lng = coords.lng;
+          if (radiusKm > 0) params.radiusKm = radiusKm;
+        } else if (mode === 'city' && city !== 'All Cities') {
+          params.city = city;
+        }
+
+        const res = await apiClient.get<
+          ApiResponse<{ events: Event[]; pagination: { total: number; page: number; pages: number } }>
+        >('/events', { params, signal });
+
+        const fetchedEvents = res.data?.data?.events || [];
+        const pagination = res.data?.data?.pagination;
+
+        // Client-side filter for price (Free vs Paid)
+        let filtered = fetchedEvents;
+        if (priceFilter === 'Free') {
+          filtered = fetchedEvents.filter((e) => !e.ticketPrice || e.ticketPrice === 0);
+        } else if (priceFilter === 'Paid') {
+          filtered = fetchedEvents.filter((e) => e.ticketPrice && e.ticketPrice > 0);
+        }
+
+        setEvents(filtered);
+        setTotalPages(pagination?.pages || 1);
+        setTotalCount(priceFilter === 'All' ? (pagination?.total ?? filtered.length) : filtered.length);
+      } catch (err) {
+        if (isRequestCanceled(err)) return;
+        console.error('Failed to search events:', err);
+      } finally {
+        if (!signal?.aborted) setLoading(false);
       }
-
-      const res = await apiClient.get<
-        ApiResponse<{ events: Event[]; pagination: { total: number; page: number; pages: number } }>
-      >('/events', { params });
-
-      const fetchedEvents = res.data?.data?.events || [];
-      const pagination = res.data?.data?.pagination;
-
-      // Client-side filter for price (Free vs Paid)
-      let filtered = fetchedEvents;
-      if (priceFilter === 'Free') {
-        filtered = fetchedEvents.filter((e) => !e.ticketPrice || e.ticketPrice === 0);
-      } else if (priceFilter === 'Paid') {
-        filtered = fetchedEvents.filter((e) => e.ticketPrice && e.ticketPrice > 0);
-      }
-
-      setEvents(filtered);
-      setTotalPages(pagination?.pages || 1);
-      setTotalCount(priceFilter === 'All' ? (pagination?.total ?? filtered.length) : filtered.length);
-    } catch (err) {
-      console.error('Failed to search events:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [query, activeCategory, mode, city, coords, radiusKm, priceFilter, page]);
+    },
+    [query, activeCategory, mode, city, coords, radiusKm, priceFilter, page]
+  );
 
   useEffect(() => {
-    fetchFilteredEvents();
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchFilteredEvents(controller.signal);
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [fetchFilteredEvents]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
