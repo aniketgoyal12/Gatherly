@@ -55,13 +55,14 @@ export const getTasks = asyncHandler(async (req, res) => {
     query.eventId = eventId;
   }
 
-  // If staff, can filter by assignedTo
-  if (req.user.role === 'staff') {
+  // Staff and awarded vendors only see tasks explicitly assigned to them
+  if (req.user.role === 'staff' || req.user.role === 'vendor') {
     query.assignedTo = req.user._id;
   }
 
   const tasks = await Task.find(query)
     .populate('assignedTo', 'name email')
+    .populate('eventId', 'title startDate city')
     .sort({ deadline: 1 });
 
   return res.status(200).json(new ApiResponse(200, { tasks }, 'Tasks fetched successfully'));
@@ -79,15 +80,25 @@ export const updateTaskStatus = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Task not found');
   }
 
+  const reqUserId = req.user._id.toString();
+  if (req.user.role === 'organizer') {
+    if (task.eventId?.organizerId?.toString() !== reqUserId) {
+      throw new ApiError(403, 'Forbidden: Only the host organizer can update tasks for this event');
+    }
+  } else if (task.assignedTo?.toString() !== reqUserId) {
+    throw new ApiError(403, 'Forbidden: You can only update tasks assigned to your account');
+  }
+
   task.status = status;
   await task.save();
 
-  // Notify event organizer when task is completed
-  if (status === 'completed' && task.eventId?.organizerId) {
+  // Notify event organizer when task is completed by staff or awarded vendor
+  if (status === 'completed' && task.eventId?.organizerId && req.user.role !== 'organizer') {
+    const actorLabel = req.user.role === 'vendor' ? 'awarded organisation' : 'staff';
     await Notification.create({
       userId: task.eventId.organizerId,
       title: 'Task Completed',
-      message: `Task "${task.title}" has been marked as Completed by staff.`,
+      message: `Task "${task.title}" has been marked as Completed by ${actorLabel}.`,
       type: 'event_update',
     });
 

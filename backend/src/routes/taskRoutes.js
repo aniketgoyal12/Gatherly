@@ -12,7 +12,7 @@ import { createTaskSchema, updateTaskStatusSchema } from '../validators/taskVali
 const router = Router();
 
 router.post('/', protect, requireRoles('organizer'), validate(createTaskSchema), createTask);
-router.get('/', protect, requireRoles('organizer', 'staff'), getTasks);
-router.patch('/:id/status', protect, requireRoles('organizer', 'staff'), validate(updateTaskStatusSchema), updateTaskStatus);
+router.get('/', protect, requireRoles('organizer', 'staff', 'vendor'), getTasks);
+router.patch('/:id/status', protect, requireRoles('organizer', 'staff', 'vendor'), validate(updateTaskStatusSchema), updateTaskStatus);
 
 export default router;

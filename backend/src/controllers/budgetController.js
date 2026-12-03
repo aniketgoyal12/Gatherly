@@ -107,7 +107,13 @@ export const getBudgetByEvent = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
-  if (event.organizerId.toString() !== req.user._id.toString()) {
+  const reqUserId = req.user._id.toString();
+  const isHost = event.organizerId.toString() === reqUserId;
+  const isAssignedVendor =
+    req.user.role === 'vendor' &&
+    event.assignedVendors?.some((av) => av.userId?.toString() === reqUserId);
+
+  if (!isHost && !isAssignedVendor) {
     throw new ApiError(403, 'Forbidden: You do not have permission to view budget for this event');
   }
 
