@@ -25,7 +25,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['super_admin', 'organizer', 'attendee', 'staff'],
+      enum: ['super_admin', 'organizer', 'vendor', 'attendee', 'staff'],
       default: 'attendee',
       required: true,
     },
@@ -47,6 +47,22 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    emailVerificationExpires: {
+      type: Date,
+      default: null,
+    },
+    passwordResetToken: {
+      type: String,
+      default: null,
+    },
+    passwordResetExpires: {
+      type: Date,
+      default: null,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     mustChangePassword: {
       type: Boolean,
       default: false,
@@ -57,9 +73,11 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Index on email is already unique; add indexes on role and phone for quick lookup
+// Index on email is already unique; add indexes on role, phone, and security tokens for quick lookup
 userSchema.index({ role: 1 });
 userSchema.index({ phone: 1 });
+userSchema.index({ emailVerificationToken: 1 });
+userSchema.index({ passwordResetToken: 1 });
 
 const User = mongoose.model('User', userSchema);
 

@@ -7,6 +7,7 @@ import ApiResponse from '../utils/apiResponse.js';
 import ApiError from '../utils/apiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { createSignedTicketToken, hashToken } from '../utils/hashQr.js';
+import { isProduction } from '../utils/envGuard.js';
 import { emitToRoom } from '../config/socket.js';
 
 /**
@@ -61,9 +62,8 @@ export const checkInTicket = asyncHandler(async (req, res) => {
   // 3. Find ticket using token hash
   let ticket = await Ticket.findOne({ tokenHash: computedHash }).populate('registrationId');
 
-  // Support legacy or demo seeded tokens directly if not hashed with current secret
-  if (!ticket) {
-    // Try matching directly in case raw token or ticketId was passed in tests
+  // Only allow legacy raw ID / pre-hashed token lookup outside production
+  if (!ticket && !isProduction()) {
     ticket = await Ticket.findOne({
       $or: [{ _id: qrToken.length === 24 ? qrToken : null }, { tokenHash: qrToken }],
     }).populate('registrationId');
