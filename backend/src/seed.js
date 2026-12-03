@@ -13,6 +13,11 @@ import {
   Task,
   EventStaff,
   Notification,
+  Vendor,
+  Tender,
+  TenderBid,
+  TenderQuestion,
+  VendorReview,
 } from './models/index.js';
 import { hashToken } from './utils/hashQr.js';
 
@@ -39,6 +44,11 @@ const seedDatabase = async () => {
       Task.deleteMany({}),
       EventStaff.deleteMany({}),
       Notification.deleteMany({}),
+      Vendor.deleteMany({}),
+      Tender.deleteMany({}),
+      TenderBid.deleteMany({}),
+      TenderQuestion.deleteMany({}),
+      VendorReview.deleteMany({}),
     ]);
     console.log('  ✓ Collections cleared successfully.');
 
@@ -89,9 +99,29 @@ const seedDatabase = async () => {
         accountStatus: 'active',
         isEmailVerified: true,
       },
+      {
+        name: 'Apex Turnkey Productions',
+        email: 'vendor@gatherly.com',
+        phone: '+91 98555 00005',
+        passwordHash,
+        role: 'vendor',
+        interests: ['turnkey_events', 'stage_av', 'catering'],
+        accountStatus: 'active',
+        isEmailVerified: true,
+      },
+      {
+        name: 'Nova Stage & Hospitality',
+        email: 'vendor2@gatherly.com',
+        phone: '+91 98666 00006',
+        passwordHash,
+        role: 'vendor',
+        interests: ['stage_av', 'decor', 'security'],
+        accountStatus: 'active',
+        isEmailVerified: true,
+      },
     ]);
 
-    const [adminUser, organizerUser, attendeeUser, staffUser] = users;
+    const [adminUser, organizerUser, attendeeUser, staffUser, vendorUser1, vendorUser2] = users;
     console.log('  ✓ Seed users created with password: Password@123');
 
     // 4. Create Venues (with city & GeoJSON coordinates for Events Near Me)
@@ -330,6 +360,218 @@ const seedDatabase = async () => {
       type: 'ticket_confirmed',
     });
 
+    // 9. Seed Vendor Organisation Profiles, Open Tenders, Sample Q&A & Bid
+    console.log('[8/8] Seeding B2B vendor organisations and open event tenders...');
+    const [vendorProfile1, vendorProfile2] = await Vendor.create([
+      {
+        userId: vendorUser1._id,
+        companyName: 'Apex Turnkey Productions',
+        tagline: 'Flagship tech summits, collegiate festivals & turnkey staging across India',
+        registrationType: 'agency',
+        serviceCategories: ['Full Event Management', 'Stage & AV', 'Catering & F&B', 'Security & Crowd Ops'],
+        serviceCities: ['New Delhi', 'Noida', 'Gurugram', 'Bengaluru'],
+        yearsOfExperience: 7,
+        teamSize: 42,
+        gstNumber: '07AABCA1234E1Z5',
+        contactPhone: '+91 98555 00005',
+        minProjectBudget: 50000,
+        verificationStatus: 'verified',
+        verifiedBy: adminUser._id,
+        verifiedAt: now,
+        rating: 4.8,
+        reviewsCount: 6,
+        completedContracts: 14,
+        portfolioItems: [
+          {
+            title: 'India AI Builders Conclave 2025',
+            eventType: 'Technology',
+            city: 'New Delhi',
+            approxBudget: 480000,
+          },
+        ],
+      },
+      {
+        userId: vendorUser2._id,
+        companyName: 'Nova Stage & Hospitality',
+        tagline: 'Concert-grade line-array sound, P3 LED walls & executive catering',
+        registrationType: 'av_production',
+        serviceCategories: ['Stage & AV', 'Catering & F&B', 'Decor & Branding'],
+        serviceCities: ['Noida', 'New Delhi'],
+        yearsOfExperience: 5,
+        teamSize: 24,
+        gstNumber: '07AABCN5678F1Z2',
+        contactPhone: '+91 98666 00006',
+        minProjectBudget: 40000,
+        verificationStatus: 'verified',
+        verifiedBy: adminUser._id,
+        verifiedAt: now,
+        rating: 4.6,
+        reviewsCount: 4,
+        completedContracts: 9,
+      },
+    ]);
+
+    const tenderEvents = await Event.create([
+      {
+        title: 'NCR Annual DevCon & Expo 2026',
+        description:
+          'Seeking experienced production partners for a 500-attendee developer summit with main stage LED, multi-track breakout audio, and all-day catering.',
+        category: 'Technology',
+        organizerId: organizerUser._id,
+        venueId: null,
+        startDate: new Date(now.getTime() + 25 * 86400000),
+        endDate: new Date(now.getTime() + 26 * 86400000),
+        capacity: 500,
+        executionMode: 'tender',
+        publicTicketingAfterAward: true,
+        city: 'Noida',
+        eventFormat: 'indoor',
+        venueStatus: 'vendor_to_propose',
+        ticketPrice: 0,
+        bannerUrl: '/posters/devops-summit.webp',
+        status: 'draft',
+      },
+      {
+        title: 'Delhi Founders & Angel Gala Evening',
+        description:
+          'Private invite-only startup founder dinner and pitch showcase requiring turnkey stage, decor, lighting, and gourmet hospitality.',
+        category: 'Business',
+        organizerId: organizerUser._id,
+        venueId: venueGrand._id,
+        startDate: new Date(now.getTime() + 30 * 86400000),
+        endDate: new Date(now.getTime() + 30 * 86400000 + 6 * 3600000),
+        capacity: 220,
+        executionMode: 'tender',
+        publicTicketingAfterAward: false,
+        city: 'New Delhi',
+        eventFormat: 'indoor',
+        venueStatus: 'host_has_venue',
+        ticketPrice: 0,
+        bannerUrl: '/posters/founders-mixer.webp',
+        status: 'draft',
+      },
+    ]);
+
+    const [devConEvent, galaEvent] = tenderEvents;
+
+    const devConTender = await Tender.create({
+      eventId: devConEvent._id,
+      hostId: organizerUser._id,
+      title: 'NCR Annual DevCon 2026 — Production & Catering RFP',
+      city: 'Noida',
+      biddingType: 'lot_wise',
+      budgetMin: 200000,
+      budgetMax: 520000,
+      showBudgetToVendors: true,
+      isSealedBid: false,
+      bidDeadline: new Date(now.getTime() + 12 * 86400000),
+      eligibility: { minYearsExperience: 2, gstRequired: true },
+      status: 'open',
+      requirements: [
+        {
+          title: 'Main Stage, P3 LED Backdrop & Sound Rig',
+          serviceCategory: 'Stage & AV',
+          specifications: '24x12ft raised stage, P3 LED wall, dual line-array PA, 4 cordless mics, and live tech engineer.',
+          quantity: 1,
+          unit: 'setup',
+          targetBudget: 240000,
+          deliverablesRequired: ['Stage Truss & Lighting', 'Sound Check', 'On-Site AV Engineer'],
+          isMandatory: true,
+        },
+        {
+          title: 'All-Day Delegates Catering (Veg & Non-Veg)',
+          serviceCategory: 'Catering & F&B',
+          specifications: 'Morning tea/snacks, hot executive buffet lunch, and evening filter coffee bar for 500 attendees.',
+          quantity: 500,
+          unit: 'plates',
+          targetBudget: 210000,
+          deliverablesRequired: ['Breakfast Counter', 'Buffet Lunch Setup', 'Service & Cleanup'],
+          isMandatory: false,
+        },
+        {
+          title: 'Gate Screening & Crowd Operations Crew',
+          serviceCategory: 'Security & Crowd Ops',
+          specifications: '10 uniformed entry supervisors, bag check barricading, and VIP speaker escort.',
+          quantity: 10,
+          unit: 'guards',
+          targetBudget: 45000,
+          deliverablesRequired: ['Entry Barricading', 'VIP Escort', 'Shift Supervision'],
+          isMandatory: false,
+        },
+      ],
+    });
+
+    await Tender.create({
+      eventId: galaEvent._id,
+      hostId: organizerUser._id,
+      title: 'Delhi Founders Gala — Turnkey Sealed-Bid Tender',
+      city: 'New Delhi',
+      biddingType: 'turnkey',
+      budgetMin: 180000,
+      budgetMax: 350000,
+      showBudgetToVendors: true,
+      isSealedBid: true,
+      bidDeadline: new Date(now.getTime() + 15 * 86400000),
+      eligibility: { minYearsExperience: 3, gstRequired: true },
+      status: 'open',
+      requirements: [
+        {
+          title: 'Turnkey Gala Stage, Acoustic Lounge & Dinner',
+          serviceCategory: 'Full Event Management',
+          specifications: 'Complete stage backdrop, warm acoustic lighting, branding standees, cocktail dinner for 220 guests.',
+          quantity: 1,
+          unit: 'package',
+          targetBudget: 350000,
+          deliverablesRequired: ['Ambient Lighting & Audio', 'VIP Dinner Buffet', 'Show Director'],
+          isMandatory: true,
+        },
+      ],
+    });
+
+    await TenderQuestion.create({
+      tenderId: devConTender._id,
+      eventId: devConEvent._id,
+      askedBy: vendorUser2._id,
+      question: 'Should the proposed Noida venue also include dual backup DG power for the LED wall?',
+      answer: 'Yes, please ensure at least 65 kVA dual DG backup is bundled into your venue + AV quotation.',
+      answeredBy: organizerUser._id,
+      answeredAt: now,
+      isPublic: true,
+    });
+
+    const avLotId = devConTender.requirements[0]._id;
+    const cateringLotId = devConTender.requirements[1]._id;
+    await TenderBid.create({
+      tenderId: devConTender._id,
+      eventId: devConEvent._id,
+      vendorId: vendorProfile2._id,
+      vendorUserId: vendorUser2._id,
+      coveredRequirementIds: [avLotId, cateringLotId],
+      itemizedQuotes: [
+        { requirementId: avLotId, quotedPrice: 225000, vendorRemarks: 'Includes P3 LED + 3-phase backup' },
+        { requirementId: cateringLotId, quotedPrice: 195000, vendorRemarks: 'Full buffet + live coffee station' },
+      ],
+      quotedTotal: 420000,
+      gstPercent: 18,
+      proposedVenue: {
+        venueName: 'Sector 62 Meridian Expo Convention Hall',
+        address: 'Plot 21, Sector 62, Noida',
+        capacity: 600,
+        venueCostIncluded: true,
+      },
+      proposalPitch: 'Nova Stage has delivered 9 multi-track tech expos in NCR with concert-grade acoustics and hot catering.',
+      exclusions: 'External keynote speaker travel excluded.',
+      milestones: [
+        { title: 'Advance Booking', percentage: 30, amount: 126000, dueTrigger: 'Upon Award' },
+        { title: 'Rigging & Venue Handover', percentage: 40, amount: 168000, dueTrigger: '1 Day Before' },
+        { title: 'Post-Event Closure', percentage: 30, amount: 126000, dueTrigger: 'After Event' },
+      ],
+      validUntil: new Date(now.getTime() + 20 * 86400000),
+      status: 'submitted',
+    });
+
+    console.log('  ✓ 2 Verified Vendors, 2 Open Tenders, 1 Q&A, and 1 Competing Offer seeded.');
+
     console.log('\n=============================================');
     console.log('🎉 SEEDING COMPLETE! Test Credentials:');
     console.log('=============================================');
@@ -337,7 +579,9 @@ const seedDatabase = async () => {
     console.log('1. Super Admin: admin@gatherly.com');
     console.log('2. Organizer:   organizer@gatherly.com');
     console.log('3. Attendee:    attendee@gatherly.com');
-    console.log('4. Staff:       staff@gatherly.com\n');
+    console.log('4. Staff:       staff@gatherly.com');
+    console.log(`5. Vendor 1:    vendor@gatherly.com (${vendorProfile1.companyName})`);
+    console.log(`6. Vendor 2:    vendor2@gatherly.com (${vendorProfile2.companyName})\n`);
     console.log('Testing QR Check-in:');
     console.log(`- Valid QR Token:   ${DEMO_VALID_QR_TOKEN} (Event: Hackathon)`);
     console.log(`- Duplicate Token:  ${DEMO_USED_QR_TOKEN} (Should return 409 Conflict)`);
