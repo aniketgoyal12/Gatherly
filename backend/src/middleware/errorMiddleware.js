@@ -1,7 +1,13 @@
 import ApiError from '../utils/apiError.js';
+import { isProduction } from '../utils/envGuard.js';
 
 export const errorHandler = (err, req, res, next) => {
   let error = err;
+
+  // Handle malformed JSON bodies cleanly as 400 Bad Request
+  if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && err?.status === 400)) {
+    error = new ApiError(400, 'Invalid JSON request payload');
+  }
 
   // Handle Mongoose CastError (invalid ObjectId)
   if (err.name === 'CastError') {
@@ -29,7 +35,25 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   const statusCode = error.statusCode || 500;
-  const message = error.message || 'Internal Server Error';
+  const prod = isProduction();
+
+  if (statusCode >= 500) {
+    console.error('[API Error]', {
+      method: req?.method,
+      path: req?.originalUrl,
+      statusCode,
+      name: err?.name,
+      message: err?.message,
+      stack: err?.stack,
+    });
+  }
+
+  const message =
+    statusCode >= 500 && prod
+      ? 'Internal Server Error'
+      : error.message || 'Internal Server Error';
+  const details =
+    statusCode >= 500 && prod ? [] : error.error?.details || [];
 
   res.status(statusCode).json({
     success: false,
@@ -37,7 +61,7 @@ export const errorHandler = (err, req, res, next) => {
     data: null,
     error: {
       code: error.error?.code || 'INTERNAL_SERVER_ERROR',
-      details: error.error?.details || [],
+      details,
     },
   });
 };

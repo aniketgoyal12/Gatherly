@@ -9,6 +9,7 @@
     "seed": "node src/seed.js",
     "test:api": "node tests/e2e-api-test.js",
     "test:jobs": "node tests/test-priority2-jobs.js",
+    "test:unit": "node --test tests/security-b1.test.js tests/backend-b2-b5.test.js",
     "test": "node tests/e2e-api-test.js"
   },
   "keywords": [],
