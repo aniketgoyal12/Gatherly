@@ -19,7 +19,7 @@ import {
   getBudgetByEvent,
 } from '../controllers/budgetController.js';
 import { getEventAnalytics } from '../controllers/analyticsController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, optionalProtect } from '../middleware/authMiddleware.js';
 import { requireRoles } from '../middleware/roleMiddleware.js';
 import { validate } from '../middleware/validateMiddleware.js';
 import { uploadSingleImage } from '../middleware/uploadMiddleware.js';
@@ -34,11 +34,11 @@ import {
 
 const router = Router();
 
-// Public routes
-router.get('/', getEvents);
+// Public routes (optionalProtect allows authenticated organizers/admins to filter their drafts cleanly)
+router.get('/', optionalProtect, getEvents);
 
 // Specific nested sub-resource routes (declare BEFORE generic /:id)
-router.get('/:eventId/budget', protect, requireRoles('organizer'), getBudgetByEvent);
+router.get('/:eventId/budget', protect, requireRoles('organizer', 'vendor'), getBudgetByEvent);
 router.post('/:eventId/budget', protect, requireRoles('organizer'), validate(setBudgetSchema), setBudget);
 router.post('/:eventId/budget/expenses', protect, requireRoles('organizer'), validate(addExpenseSchema), addActualExpense);
 
@@ -55,7 +55,7 @@ router.delete('/:eventId/staff/:staffId', protect, requireRoles('organizer'), re
 router.get('/:eventId/analytics', protect, requireRoles('organizer'), getEventAnalytics);
 
 // Single Event Details
-router.get('/:id', getEventById);
+router.get('/:id', optionalProtect, getEventById);
 
 // Organizer & Admin event management
 router.post('/', protect, requireRoles('organizer'), validate(createEventSchema), createEvent);

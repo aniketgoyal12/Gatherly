@@ -6,6 +6,7 @@ import Notification from '../models/Notification.js';
 import Venue from '../models/Venue.js';
 import User from '../models/User.js';
 import EventStaff from '../models/EventStaff.js';
+import Tender from '../models/Tender.js';
 import ApiResponse from '../utils/apiResponse.js';
 import ApiError from '../utils/apiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -65,11 +66,27 @@ export const getEvents = asyncHandler(async (req, res) => {
 
   const query = {};
 
-  // For public users, default to published only
-  if (req.user?.role !== 'super_admin' && req.user?.role !== 'organizer') {
+  // For public users (including vendors browsing catalog), default strictly to published events
+  const isPrivilegedReader = req.user?.role === 'super_admin' || req.user?.role === 'organizer';
+  if (!isPrivilegedReader) {
     query.status = 'published';
   } else if (status) {
     query.status = status;
+  }
+
+  if (req.user?.role === 'organizer' && req.query.scope === 'mine') {
+    query.organizerId = req.user._id;
+  }
+
+  // Prevent non-ticketing tender events from leaking into public discovery feeds
+  if (query.status === 'published') {
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [
+        { executionMode: { $ne: 'tender' } },
+        { publicTicketingAfterAward: true },
+      ],
+    });
   }
 
   if (category && category !== 'All') {
@@ -103,10 +120,11 @@ export const getEvents = asyncHandler(async (req, res) => {
 
   // 1. Optional City Filter
   let venueIdFilter = null;
+  let cityRegexFilter = null;
   if (city && String(city).trim() && String(city).trim().toLowerCase() !== 'all') {
-    const cityRegex = new RegExp(escapeRegex(String(city).trim()), 'i');
+    cityRegexFilter = new RegExp(escapeRegex(String(city).trim()), 'i');
     const cityVenues = await Venue.find({
-      $or: [{ city: cityRegex }, { address: cityRegex }],
+      $or: [{ city: cityRegexFilter }, { address: cityRegexFilter }],
     }).select('_id');
     venueIdFilter = cityVenues.map((v) => v._id);
   }
@@ -156,8 +174,16 @@ export const getEvents = asyncHandler(async (req, res) => {
     }
   }
 
-  if (venueIdFilter !== null) {
+  if (hasCoords && venueIdFilter !== null) {
     query.venueId = { $in: venueIdFilter };
+  } else if (cityRegexFilter) {
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [
+        { venueId: { $in: venueIdFilter || [] } },
+        { city: cityRegexFilter },
+      ],
+    });
   }
 
   const pageNum = Math.max(1, parseInt(page) || 1);
@@ -242,6 +268,19 @@ export const getEventById = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Event not found');
   }
 
+  // Keep unpublished tender-mode events restricted to host, admin, or assigned vendors
+  if (event.executionMode === 'tender' && event.status !== 'published') {
+    const reqUserId = req.user?._id?.toString();
+    const isHost = reqUserId && event.organizerId?._id?.toString() === reqUserId;
+    const isAdmin = req.user?.role === 'super_admin';
+    const isAssignedVendor =
+      reqUserId && event.assignedVendors?.some((v) => v.userId?.toString() === reqUserId);
+
+    if (!isHost && !isAdmin && !isAssignedVendor) {
+      throw new ApiError(403, 'This tender event is not published for public ticket viewing.');
+    }
+  }
+
   return res.status(200).json(new ApiResponse(200, { event }, 'Event details fetched'));
 });
 
@@ -259,7 +298,14 @@ export const createEvent = asyncHandler(async (req, res) => {
     capacity,
     ticketPrice,
     bannerUrl,
+    executionMode,
+    publicTicketingAfterAward,
+    city,
+    eventFormat,
+    venueStatus,
   } = req.body;
+
+  let resolvedCity = city || '';
 
   // Validate venue exists if provided
   if (venueId) {
@@ -269,6 +315,9 @@ export const createEvent = asyncHandler(async (req, res) => {
     }
     if (capacity > venue.capacity) {
       throw new ApiError(400, `Event capacity (${capacity}) cannot exceed venue maximum capacity (${venue.capacity})`);
+    }
+    if (!resolvedCity && venue.city) {
+      resolvedCity = venue.city;
     }
   }
 
@@ -281,6 +330,12 @@ export const createEvent = asyncHandler(async (req, res) => {
     startDate: new Date(startDate),
     endDate: new Date(endDate),
     capacity,
+    executionMode: executionMode || 'self_managed',
+    publicTicketingAfterAward:
+      publicTicketingAfterAward !== undefined ? publicTicketingAfterAward : true,
+    city: resolvedCity,
+    eventFormat: eventFormat || 'indoor',
+    venueStatus: venueStatus || 'host_has_venue',
     ticketPrice: ticketPrice || 0,
     bannerUrl: bannerUrl || null,
     status: 'draft',
@@ -337,6 +392,24 @@ export const submitForApproval = asyncHandler(async (req, res) => {
 
   if (event.status !== 'draft' && event.status !== 'rejected') {
     throw new ApiError(400, `Cannot submit event with status '${event.status}' for approval`);
+  }
+
+  // Tender events require an awarded tender and publicTicketingAfterAward=true before public launch
+  if (event.executionMode === 'tender') {
+    if (!event.publicTicketingAfterAward) {
+      throw new ApiError(
+        400,
+        'Private tender events are configured without public ticketing and cannot be submitted to the public catalog.'
+      );
+    }
+
+    const tender = await Tender.findOne({ eventId: event._id });
+    if (!tender || !['partially_awarded', 'awarded', 'in_execution', 'completed'].includes(tender.status)) {
+      throw new ApiError(
+        400,
+        'Award your event tender to an organisation before submitting it for public ticketing approval.'
+      );
+    }
   }
 
   event.status = 'pending_approval';
