@@ -8,12 +8,10 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import type { Event, ApiResponse } from '@/types';
 import {
-  Calendar,
   ArrowLeft,
   Save,
   AlertCircle,
   CheckCircle2,
-  Building,
 } from 'lucide-react';
 
 export const EditEvent: React.FC = () => {
