@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { apiClient } from '@/api/client';
+import { useToast } from '@/context/ToastContext';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
@@ -12,23 +12,25 @@ import {
   Ticket as TicketIcon,
   Calendar,
   Clock,
-  MapPin,
   Download,
   Star,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   QrCode,
   ArrowRight,
   MessageSquarePlus,
-  XCircle,
   AlertTriangle,
+  CreditCard,
 } from 'lucide-react';
 
 export const MyTickets: React.FC = () => {
+  const toast = useToast();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
+
+  // Booking Receipt & Payment Status Modal
+  const [receiptTicket, setReceiptTicket] = useState<Ticket | null>(null);
 
   // Feedback Modal State
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
@@ -45,6 +47,7 @@ export const MyTickets: React.FC = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [cancelSuccess, setCancelSuccess] = useState(false);
+  const [refundOutcomeMsg, setRefundOutcomeMsg] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   const fetchTickets = useCallback(async () => {
@@ -98,24 +101,65 @@ export const MyTickets: React.FC = () => {
     if (!selectedTicketToCancel) return;
     const reg = selectedTicketToCancel.registrationId;
     const regId = typeof reg === 'object' && reg !== null ? (reg._id || reg.id) : reg;
+    const regObj = typeof reg === 'object' && reg !== null ? reg : null;
+    const evObj =
+      typeof regObj?.eventId === 'object' && regObj?.eventId !== null
+        ? (regObj.eventId as unknown as Event)
+        : null;
 
     if (!regId) return;
     setCancelling(true);
     setCancelError(null);
+    setRefundOutcomeMsg(null);
 
     try {
-      await apiClient.patch(`/registrations/${regId}/cancel`, {
-        reason: cancelReason.trim(),
-      });
+      const isPaid = Boolean(
+        (evObj?.ticketPrice && evObj.ticketPrice > 0) ||
+          (selectedTicketToCancel.price && selectedTicketToCancel.price > 0) ||
+          (regObj?.ticketType && regObj.ticketType !== 'free')
+      );
+      let outcomeText = 'Your pass has been cancelled and seat returned to capacity.';
 
+      if (isPaid) {
+        try {
+          const refundRes = await apiClient.post<
+            ApiResponse<{ refundAmount?: number; paymentStatus?: string }>
+          >('/payments/refund', {
+            registrationId: regId,
+            reason: cancelReason.trim(),
+          });
+          const refundAmount = refundRes.data?.data?.refundAmount;
+          outcomeText = refundAmount
+            ? `Pass cancelled & refund request logged for ₹${refundAmount.toLocaleString('en-IN')}.`
+            : 'Pass cancelled and refund request queued for processing.';
+        } catch (refundErr: unknown) {
+          const errStatus = (refundErr as { response?: { status?: number } })?.response?.status;
+          if (errStatus === 400) {
+            // Complimentary / zero-payment registration fallback
+            await apiClient.patch(`/registrations/${regId}/cancel`, {
+              reason: cancelReason.trim(),
+            });
+          } else {
+            throw refundErr;
+          }
+        }
+      } else {
+        await apiClient.patch(`/registrations/${regId}/cancel`, {
+          reason: cancelReason.trim(),
+        });
+      }
+
+      setRefundOutcomeMsg(outcomeText);
       setCancelSuccess(true);
+      toast.success(outcomeText);
       setTimeout(() => {
         setCancelModalOpen(false);
         setCancelSuccess(false);
+        setRefundOutcomeMsg(null);
         setSelectedTicketToCancel(null);
         setCancelReason('');
         fetchTickets();
-      }, 1500);
+      }, 1600);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { message?: string } } };
       setCancelError(axiosErr.response?.data?.message || 'Failed to cancel booking.');
@@ -143,7 +187,7 @@ export const MyTickets: React.FC = () => {
   };
 
   // Split into Upcoming vs Past Tickets
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const upcomingTickets = tickets.filter((t) => {
     const reg = typeof t.registrationId === 'object' && t.registrationId !== null ? t.registrationId : null;
     const event = typeof reg?.eventId === 'object' && reg?.eventId !== null ? (reg.eventId as unknown as Event) : null;
@@ -302,7 +346,17 @@ export const MyTickets: React.FC = () => {
                       <span className="font-mono text-xs font-bold text-navy-800">#{ticketId.slice(-8)}</span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setReceiptTicket(ticket)}
+                        leftIcon={<CreditCard className="w-3.5 h-3.5" />}
+                        className="text-xs"
+                      >
+                        Receipt
+                      </Button>
+
                       <Button
                         variant="outline"
                         size="sm"
@@ -473,7 +527,9 @@ export const MyTickets: React.FC = () => {
           <div className="text-center py-6 space-y-3">
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto animate-bounce" />
             <h3 className="text-base font-bold text-navy-950">Booking Cancelled!</h3>
-            <p className="text-xs text-navy-600">Your pass has been cancelled and seat returned to capacity.</p>
+            <p className="text-xs text-navy-600">
+              {refundOutcomeMsg || 'Your pass has been cancelled and seat returned to capacity.'}
+            </p>
           </div>
         ) : (
           <form onSubmit={handleCancelTicket} className="space-y-4">
@@ -528,6 +584,86 @@ export const MyTickets: React.FC = () => {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Booking Receipt & Payment / Refund Status Modal */}
+      <Modal
+        isOpen={Boolean(receiptTicket)}
+        onClose={() => setReceiptTicket(null)}
+        maxWidth="md"
+        title="Booking Receipt & Payment Status"
+        description="Reference details, ticket tier, and refund status for this reservation."
+        footer={
+          <Button variant="outline" size="sm" onClick={() => setReceiptTicket(null)}>
+            Close
+          </Button>
+        }
+      >
+        {receiptTicket && (() => {
+          const rId = (receiptTicket._id || receiptTicket.id || '') as string;
+          const reg =
+            typeof receiptTicket.registrationId === 'object' && receiptTicket.registrationId !== null
+              ? receiptTicket.registrationId
+              : null;
+          const ev =
+            typeof reg?.eventId === 'object' && reg?.eventId !== null
+              ? (reg.eventId as unknown as Event)
+              : null;
+          const regIdStr = (reg?._id || reg?.id || '') as string;
+          const price = ev?.ticketPrice || 0;
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="p-4 rounded-2xl bg-cream-100 border border-cream-300 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-navy-500 block">
+                  Event
+                </span>
+                <p className="text-sm font-black text-navy-950">
+                  {ev?.title || 'Gatherly Event Pass'}
+                </p>
+                <p className="text-navy-600">{formatDate(ev?.startDate)}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-cream-100 border border-cream-300">
+                  <span className="text-[10px] font-bold uppercase text-navy-500 block">
+                    Ticket Reference
+                  </span>
+                  <span className="font-mono font-bold text-navy-950">#{rId.slice(-10)}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-cream-100 border border-cream-300">
+                  <span className="text-[10px] font-bold uppercase text-navy-500 block">
+                    Registration ID
+                  </span>
+                  <span className="font-mono font-bold text-navy-950">
+                    {regIdStr ? `#${regIdStr.slice(-10)}` : 'N/A'}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-cream-100 border border-cream-300">
+                  <span className="text-[10px] font-bold uppercase text-navy-500 block">
+                    Booking Status
+                  </span>
+                  <span className="font-bold text-navy-950 uppercase">
+                    {reg?.bookingStatus || receiptTicket.ticketStatus}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-cream-100 border border-cream-300">
+                  <span className="text-[10px] font-bold uppercase text-navy-500 block">
+                    Payment &amp; Refund
+                  </span>
+                  <span className="font-bold text-navy-950 uppercase">
+                    {receiptTicket.ticketStatus === 'cancelled' || reg?.bookingStatus === 'cancelled'
+                      ? price > 0
+                        ? `Refund Queued (₹${price.toLocaleString('en-IN')})`
+                        : 'Cancelled (Free Pass)'
+                      : price > 0
+                        ? `Paid · ₹${price.toLocaleString('en-IN')}`
+                        : 'Free Pass'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );

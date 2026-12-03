@@ -5,13 +5,10 @@ import { getPosterForEvent } from '@/utils/media';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import type { Event, Feedback, ApiResponse } from '@/types';
+import type { Event, Feedback, Sponsor, ApiResponse } from '@/types';
 import {
   Calendar,
-  Clock,
   MapPin,
-  Users,
-  Ticket,
   Star,
   Share2,
   Check,
@@ -19,9 +16,9 @@ import {
   ArrowRight,
   ArrowLeft,
   MessageSquare,
-  Sparkles,
   Building2,
   AlertCircle,
+  Award,
 } from 'lucide-react';
 
 export const EventDetails: React.FC = () => {
@@ -30,6 +27,7 @@ export const EventDetails: React.FC = () => {
 
   const [event, setEvent] = useState<Event | null>(null);
   const [reviews, setReviews] = useState<Feedback[]>([]);
+  const [sponsors, setSponsors] = useState<Sponsor[]>([]);
   const [avgRating, setAvgRating] = useState<number | string>(0);
   const [totalReviews, setTotalReviews] = useState(0);
 
@@ -44,11 +42,12 @@ export const EventDetails: React.FC = () => {
       setError(null);
 
       try {
-        const [eventRes, feedbackRes] = await Promise.allSettled([
+        const [eventRes, feedbackRes, sponsorRes] = await Promise.allSettled([
           apiClient.get<ApiResponse<{ event: Event }>>(`/events/${id}`),
           apiClient.get<ApiResponse<{ reviews: Feedback[]; avgRating: number | string; totalReviews: number }>>(
             `/feedback/event/${id}`
           ),
+          apiClient.get<ApiResponse<{ sponsors: Sponsor[] }>>(`/vendors/sponsors/${id}`),
         ]);
 
         if (eventRes.status === 'fulfilled') {
@@ -62,6 +61,10 @@ export const EventDetails: React.FC = () => {
           setReviews(fbData?.reviews || []);
           setAvgRating(fbData?.avgRating || 0);
           setTotalReviews(fbData?.totalReviews || 0);
+        }
+
+        if (sponsorRes.status === 'fulfilled') {
+          setSponsors(sponsorRes.value.data?.data?.sponsors || []);
         }
       } catch (err) {
         console.error('Error fetching event details:', err);
@@ -248,6 +251,40 @@ export const EventDetails: React.FC = () => {
                 </span>
                 <h4 className="text-sm font-bold text-navy-950">{organizer.name}</h4>
                 <p className="text-xs text-navy-500">{organizer.email}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Event Partners & Sponsors Showcase */}
+          {sponsors.length > 0 && (
+            <div className="space-y-3 pt-2">
+              <h3 className="text-base font-bold text-navy-950 flex items-center gap-2">
+                <Award className="w-4 h-4 text-coral-500" />
+                <span>Event Partners &amp; Sponsors ({sponsors.length})</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {sponsors.map((sp) => (
+                  <div
+                    key={sp._id || sp.id}
+                    className="p-4 rounded-2xl bg-cream-50 border border-cream-300 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-black text-navy-950 truncate">
+                          {sp.companyName}
+                        </span>
+                        <Badge variant="coral" size="sm">
+                          {sp.package}
+                        </Badge>
+                      </div>
+                      {sp.deliverables && sp.deliverables.length > 0 && (
+                        <p className="text-[11px] text-navy-600">
+                          {sp.deliverables.join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '@/api/client';
-import type { User, Event, AuditLog } from '@/types';
+import type { User, Event, AuditLog, VendorProfile } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -15,6 +15,7 @@ import {
   Activity,
   ChevronRight,
   RefreshCw,
+  Building2,
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
@@ -22,6 +23,7 @@ export const AdminDashboard: React.FC = () => {
   const [pendingEvents, setPendingEvents] = useState<Event[]>([]);
   const [allEvents, setAllEvents] = useState<Event[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [pendingVendors, setPendingVendors] = useState<VendorProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,17 +31,19 @@ export const AdminDashboard: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [usersRes, pendingRes, eventsRes, logsRes] = await Promise.all([
+      const [usersRes, pendingRes, eventsRes, logsRes, vendorsRes] = await Promise.all([
         apiClient.get('/admin/users'),
         apiClient.get('/admin/pending-events'),
         apiClient.get('/events', { params: { limit: 50 } }),
         apiClient.get('/admin/audit-logs'),
+        apiClient.get('/vendors', { params: { verificationStatus: 'pending', limit: 50 } }),
       ]);
 
       setUsers(usersRes.data?.data?.users || []);
       setPendingEvents(pendingRes.data?.data?.events || []);
       setAllEvents(eventsRes.data?.data?.events || []);
       setAuditLogs(logsRes.data?.data?.logs || []);
+      setPendingVendors(vendorsRes.data?.data?.vendors || []);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       setError(e.response?.data?.message || 'Failed to load Super Admin dashboard');
@@ -57,6 +61,7 @@ export const AdminDashboard: React.FC = () => {
   const pendingApprovalsCount = pendingEvents.length;
   const publishedEventsCount = allEvents.filter((e) => e.status === 'published').length;
   const totalAuditEvents = auditLogs.length;
+  const pendingVendorsCount = pendingVendors.length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -98,8 +103,8 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* 4 Platform KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      {/* 5 Platform KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
         {/* KPI 1: Total Users */}
         <Card variant="cream" className="p-5 border border-cream-300">
           <span className="text-xs font-bold uppercase tracking-wider text-navy-600 block">
@@ -165,6 +170,25 @@ export const AdminDashboard: React.FC = () => {
           </div>
           <p className="text-[11px] text-coral-500 mt-1">Immutable security ledger</p>
         </Card>
+        {/* KPI 5: Pending Org Verification */}
+        <Link to="/admin/users" className="block group">
+          <Card variant="cream" className="p-5 border border-cream-300 group-hover:border-coral-400 transition-colors h-full">
+            <span className="text-xs font-bold uppercase tracking-wider text-navy-700 block">
+              Pending Org KYC
+            </span>
+            <div className="mt-2 flex items-baseline justify-between">
+              <span className="text-2xl sm:text-3xl font-black text-navy-950">
+                {pendingVendorsCount}
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-coral-100 text-coral-600 flex items-center justify-center">
+                <Building2 className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-[11px] text-coral-600 font-semibold mt-1">
+              {pendingVendorsCount > 0 ? 'Verify vendor agencies →' : 'All agencies vetted'}
+            </p>
+          </Card>
+        </Link>
       </div>
 
       {/* Main Grid: Pending Approvals Preview + Recent Audit Stream */}

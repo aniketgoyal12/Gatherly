@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { useConfirm } from '@/context/ConfirmContext';
+import { useToast } from '@/context/ToastContext';
 import { getPosterForEvent, resolveBannerUrl } from '@/utils/media';
-import type { Event, EventStatus } from '@/types';
-import { Card, CardContent } from '@/components/ui/Card';
+import type { Event, EventStatus, Tender } from '@/types';
+import { SponsorsManagerModal } from '@/components/organizer/SponsorsManagerModal';
+import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
@@ -11,7 +14,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import {
   Calendar,
   CalendarPlus,
-  Sparkles,
   DollarSign,
   BarChart3,
   Users,
@@ -21,7 +23,6 @@ import {
   FileEdit,
   Send,
   Upload,
-  ExternalLink,
   Search,
   RefreshCw,
   Check,
@@ -29,11 +30,16 @@ import {
   MapPin,
   Tag,
   Eye,
+  Briefcase,
+  Award,
 } from 'lucide-react';
 
 export const OrganizerDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const confirm = useConfirm();
+  const toast = useToast();
   const [events, setEvents] = useState<Event[]>([]);
+  const [tendersByEventId, setTendersByEventId] = useState<Record<string, Tender>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>('all');
@@ -49,23 +55,43 @@ export const OrganizerDashboard: React.FC = () => {
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [isUploadingBanner, setIsUploadingBanner] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [sponsorsModalEvent, setSponsorsModalEvent] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
 
-  // Fetch Events
+  // Fetch Events & Host Tenders
   const fetchEvents = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      // If activeFilter is 'all', query status='' to retrieve all statuses for organizer
       const statusParam = activeFilter === 'all' ? '' : activeFilter;
-      const res = await apiClient.get('/events', {
-        params: {
-          status: statusParam,
-          limit: 50,
-        },
-      });
+      const [evRes, tenderRes] = await Promise.allSettled([
+        apiClient.get('/events', {
+          params: {
+            scope: 'mine',
+            status: statusParam,
+            limit: 50,
+          },
+        }),
+        apiClient.get('/tenders/my'),
+      ]);
 
-      const fetchedEvents: Event[] = res.data?.data?.events || [];
-      setEvents(fetchedEvents);
+      if (evRes.status === 'fulfilled') {
+        setEvents(evRes.value.data?.data?.events || []);
+      } else {
+        throw evRes.reason;
+      }
+
+      if (tenderRes.status === 'fulfilled') {
+        const list: Tender[] = tenderRes.value.data?.data?.tenders || [];
+        const map: Record<string, Tender> = {};
+        for (const t of list) {
+          const evKey = typeof t.eventId === 'object' ? t.eventId._id || t.eventId.id : t.eventId;
+          if (evKey) map[evKey] = t;
+        }
+        setTendersByEventId(map);
+      }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       setError(e.response?.data?.message || 'Failed to fetch organizer events');
@@ -87,11 +113,13 @@ export const OrganizerDashboard: React.FC = () => {
     setActionSuccessMessage(null);
     try {
       await apiClient.patch(`/events/${eventId}/submit`);
-      setActionSuccessMessage(`"${event.title}" submitted for Super Admin review!`);
+      const msg = `"${event.title}" submitted for Super Admin review!`;
+      setActionSuccessMessage(msg);
+      toast.success(msg);
       await fetchEvents();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      alert(e.response?.data?.message || 'Failed to submit event for approval');
+      toast.error(e.response?.data?.message || 'Failed to submit event for approval');
     } finally {
       setActionLoadingId(null);
     }
@@ -102,7 +130,13 @@ export const OrganizerDashboard: React.FC = () => {
     const eventId = event._id || event.id;
     if (!eventId) return;
 
-    if (!window.confirm(`Are you sure you want to mark "${event.title}" as completed? This will dispatch feedback requests to attendees.`)) {
+    const confirmed = await confirm({
+      title: 'Mark Event Completed',
+      message: `Are you sure you want to mark "${event.title}" as completed? This will dispatch feedback requests to attendees.`,
+      confirmText: 'Complete Event',
+      variant: 'primary',
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -110,11 +144,13 @@ export const OrganizerDashboard: React.FC = () => {
     setActionSuccessMessage(null);
     try {
       await apiClient.patch(`/events/${eventId}/complete`);
-      setActionSuccessMessage(`"${event.title}" marked as completed!`);
+      const msg = `"${event.title}" marked as completed!`;
+      setActionSuccessMessage(msg);
+      toast.success(msg);
       await fetchEvents();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      alert(e.response?.data?.message || 'Failed to complete event');
+      toast.error(e.response?.data?.message || 'Failed to complete event');
     } finally {
       setActionLoadingId(null);
     }
@@ -125,7 +161,13 @@ export const OrganizerDashboard: React.FC = () => {
     const eventId = event._id || event.id;
     if (!eventId) return;
 
-    if (!window.confirm(`Warning: Are you sure you want to cancel "${event.title}"? Registered attendees will be notified and refunds scheduled.`)) {
+    const confirmed = await confirm({
+      title: 'Cancel Event',
+      message: `Are you sure you want to cancel "${event.title}"? Registered attendees will be notified and refunds scheduled.`,
+      confirmText: 'Cancel Event',
+      variant: 'danger',
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -133,11 +175,13 @@ export const OrganizerDashboard: React.FC = () => {
     setActionSuccessMessage(null);
     try {
       await apiClient.patch(`/events/${eventId}/cancel`);
-      setActionSuccessMessage(`"${event.title}" has been cancelled.`);
+      const msg = `"${event.title}" has been cancelled.`;
+      setActionSuccessMessage(msg);
+      toast.info(msg);
       await fetchEvents();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      alert(e.response?.data?.message || 'Failed to cancel event');
+      toast.error(e.response?.data?.message || 'Failed to cancel event');
     } finally {
       setActionLoadingId(null);
     }
@@ -283,9 +327,14 @@ export const OrganizerDashboard: React.FC = () => {
               Create Event
             </Button>
           </Link>
-          <Link to="/organizer/ai-planner">
-            <Button variant="navy" size="sm" leftIcon={<Sparkles className="w-4 h-4 text-coral-400" />}>
-              AI Planner
+          <Link to="/organizer/create-event?mode=tender">
+            <Button variant="cream" size="sm" leftIcon={<Briefcase className="w-4 h-4 text-coral-500" />}>
+              Post Event Tender
+            </Button>
+          </Link>
+          <Link to="/tenders">
+            <Button variant="navy" size="sm" leftIcon={<Eye className="w-4 h-4 text-coral-400" />}>
+              Open Tenders
             </Button>
           </Link>
           <Link to="/organizer/budget">
@@ -469,13 +518,24 @@ export const OrganizerDashboard: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-cream-200">
                 {filteredEvents.map((event) => {
-                  const eventId = event._id || event.id;
+                  const eventId = event._id || event.id || '';
+                  const linkedTender = tendersByEventId[eventId];
+                  const isTenderEvent = event.executionMode === 'tender' || Boolean(linkedTender);
+                  const isTenderReadyForPublic =
+                    !isTenderEvent ||
+                    (event.publicTicketingAfterAward !== false &&
+                      linkedTender &&
+                      ['partially_awarded', 'awarded', 'in_execution', 'completed'].includes(
+                        linkedTender.status
+                      ));
                   const isActionLoading = actionLoadingId === eventId;
                   const venueName =
                     typeof event.venueId === 'object' && event.venueId?.name
                       ? event.venueId.name
                       : typeof event.venue === 'object' && event.venue?.name
                       ? event.venue.name
+                      : event.venueStatus === 'vendor_to_propose'
+                      ? 'Proposed by Agency'
                       : 'Venue TBD';
 
                   return (
@@ -495,6 +555,11 @@ export const OrganizerDashboard: React.FC = () => {
                                 <Tag className="w-3 h-3" />
                                 {event.category}
                               </span>
+                              {isTenderEvent && (
+                                <Badge variant="coral" size="sm">
+                                  Tender{linkedTender ? ` · ${linkedTender.bidCount || 0} bids` : ''}
+                                </Badge>
+                              )}
                               {event.moderationReason && event.status === 'rejected' && (
                                 <span className="text-rose-600 truncate" title={event.moderationReason}>
                                   · Reason: {event.moderationReason}
@@ -548,20 +613,49 @@ export const OrganizerDashboard: React.FC = () => {
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                          {isTenderEvent && (
+                            <Button
+                              to={`/organizer/events/${eventId}/tenders`}
+                              variant="navy"
+                              size="sm"
+                              className="text-[11px] py-1 px-2.5"
+                            >
+                              <Briefcase className="w-3 h-3 text-coral-400" />
+                              <span>Tender Bids{linkedTender ? ` (${linkedTender.bidCount || 0})` : ''}</span>
+                            </Button>
+                          )}
+
+                          {event.status !== 'cancelled' && (
+                            <Button
+                              variant="cream"
+                              size="sm"
+                              onClick={() =>
+                                setSponsorsModalEvent({ id: eventId, title: event.title })
+                              }
+                              title="Manage Event Sponsors"
+                              className="text-[11px] py-1 px-2.5"
+                            >
+                              <Award className="w-3 h-3 text-coral-500" />
+                              <span>Sponsors</span>
+                            </Button>
+                          )}
+
                           {/* DRAFT OR REJECTED ACTIONS */}
                           {(event.status === 'draft' || event.status === 'rejected') && (
                             <>
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                disabled={isActionLoading}
-                                onClick={() => handleSubmitForApproval(event)}
-                                title="Submit event for Super Admin approval"
-                                className="text-[11px] py-1 px-2.5"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>Submit</span>
-                              </Button>
+                              {isTenderReadyForPublic && (
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={isActionLoading}
+                                  onClick={() => handleSubmitForApproval(event)}
+                                  title="Submit event for Super Admin approval"
+                                  className="text-[11px] py-1 px-2.5"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  <span>Submit</span>
+                                </Button>
+                              )}
 
                               <Button
                                 variant="cream"
@@ -746,6 +840,14 @@ export const OrganizerDashboard: React.FC = () => {
           </div>
         </Modal>
       )}
+
+      {/* Event Sponsors Manager Modal */}
+      <SponsorsManagerModal
+        isOpen={Boolean(sponsorsModalEvent)}
+        eventId={sponsorsModalEvent?.id || null}
+        eventTitle={sponsorsModalEvent?.title || 'Event'}
+        onClose={() => setSponsorsModalEvent(null)}
+      />
     </div>
   );
 };
