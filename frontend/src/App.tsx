@@ -1,6 +1,8 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { ToastProvider } from '@/context/ToastContext';
+import { ConfirmProvider } from '@/context/ConfirmContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LocationProvider } from '@/context/LocationContext';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -37,10 +39,19 @@ const OrganizerDashboard = lazy(() => import('@/pages/organizer/OrganizerDashboa
 const CreateEvent = lazy(() => import('@/pages/organizer/CreateEvent'));
 const EditEvent = lazy(() => import('@/pages/organizer/EditEvent'));
 const EventStaffAssignment = lazy(() => import('@/pages/organizer/EventStaffAssignment'));
-const AiEventPlanner = lazy(() => import('@/pages/organizer/AiEventPlanner'));
 const BudgetManagement = lazy(() => import('@/pages/organizer/BudgetManagement'));
 const RegistrationsMgmt = lazy(() => import('@/pages/organizer/RegistrationsMgmt'));
 const EventAnalytics = lazy(() => import('@/pages/organizer/EventAnalytics'));
+const ManageTenderBids = lazy(() => import('@/pages/organizer/ManageTenderBids'));
+const OrganizerTendersHub = lazy(() => import('@/pages/organizer/OrganizerTendersHub'));
+
+// Lazy-loaded Vendor / Organisation Screens
+const VendorDashboard = lazy(() => import('@/pages/vendor/VendorDashboard'));
+const VendorOnboarding = lazy(() => import('@/pages/vendor/VendorOnboarding'));
+const OpenTendersBoard = lazy(() => import('@/pages/vendor/OpenTendersBoard'));
+const TenderDetailAndBid = lazy(() => import('@/pages/vendor/TenderDetailAndBid'));
+const VendorDirectory = lazy(() => import('@/pages/vendor/VendorDirectory'));
+const VendorPublicProfile = lazy(() => import('@/pages/vendor/VendorPublicProfile'));
 
 // Lazy-loaded Super Admin Screens
 const AdminDashboard = lazy(() => import('@/pages/admin/AdminDashboard'));
@@ -72,9 +83,11 @@ const GlobalAuthModalPortal: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <LocationProvider>
+      <ToastProvider>
+        <ConfirmProvider>
+          <BrowserRouter>
+            <AuthProvider>
+              <LocationProvider>
             <Suspense fallback={<RouteLoader />}>
               <Routes>
                 {/* ========================================================= */}
@@ -90,6 +103,12 @@ export const App: React.FC = () => {
 
                   {/* Screen S-03: Event Details */}
                   <Route path="/events/:id" element={<EventDetails />} />
+
+                  {/* Open Tenders & Verified Agencies Marketplace */}
+                  <Route path="/tenders" element={<OpenTendersBoard />} />
+                  <Route path="/tenders/:id" element={<TenderDetailAndBid />} />
+                  <Route path="/vendors" element={<VendorDirectory />} />
+                  <Route path="/vendors/:id" element={<VendorPublicProfile />} />
 
                   {/* Screen S-20: Login & Register */}
                   <Route path="/login" element={<LoginRegister initialTab="login" />} />
@@ -116,7 +135,7 @@ export const App: React.FC = () => {
                 {/* ========================================================= */}
                 <Route
                   element={
-                    <ProtectedRoute allowedRoles={['attendee', 'organizer', 'super_admin', 'staff']}>
+                    <ProtectedRoute allowedRoles={['attendee', 'organizer', 'vendor', 'super_admin', 'staff']}>
                       <AttendeeLayout />
                     </ProtectedRoute>
                   }
@@ -192,8 +211,11 @@ export const App: React.FC = () => {
                   {/* Screen S-28: Event Staff Shift Assignment */}
                   <Route path="/organizer/events/:id/staff" element={<EventStaffAssignment />} />
 
-                  {/* Screen S-09: AI Event Planner Studio */}
-                  <Route path="/organizer/ai-planner" element={<AiEventPlanner />} />
+                  {/* Legacy AI Planner route redirected to Event & Tender Builder */}
+                  <Route
+                    path="/organizer/ai-planner"
+                    element={<Navigate to="/organizer/create-event?mode=tender" replace />}
+                  />
 
                   {/* Screen S-10: Budget & Expense Tracker */}
                   <Route path="/organizer/budget" element={<BudgetManagement />} />
@@ -204,6 +226,10 @@ export const App: React.FC = () => {
 
                   {/* Screen S-12: Event Analytics & Turnout */}
                   <Route path="/organizer/analytics" element={<EventAnalytics />} />
+
+                  {/* Tender Hub + Per-Event Comparison & Contract Award Center */}
+                  <Route path="/organizer/tenders" element={<OrganizerTendersHub />} />
+                  <Route path="/organizer/events/:id/tenders" element={<ManageTenderBids />} />
                 </Route>
 
                 {/* ========================================================= */}
@@ -254,6 +280,22 @@ export const App: React.FC = () => {
                 </Route>
 
                 {/* ========================================================= */}
+                {/* 5B. VENDOR / ORGANISATION WORKSPACE (Protected: vendor)   */}
+                {/* ========================================================= */}
+                <Route
+                  element={
+                    <ProtectedRoute allowedRoles={['vendor']}>
+                      <DashboardLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route path="/vendor" element={<VendorDashboard />} />
+                  <Route path="/vendor/dashboard" element={<VendorDashboard />} />
+                  <Route path="/vendor/tenders" element={<OpenTendersBoard />} />
+                  <Route path="/vendor/profile" element={<VendorOnboarding />} />
+                </Route>
+
+                {/* ========================================================= */}
                 {/* 6. CATCH-ALL ROUTE (HTTP 404)                             */}
                 {/* ========================================================= */}
                 <Route path="*" element={<NotFound />} />
@@ -263,6 +305,8 @@ export const App: React.FC = () => {
           </LocationProvider>
         </AuthProvider>
       </BrowserRouter>
+        </ConfirmProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 };
