@@ -1,4 +1,6 @@
+import mongoose from 'mongoose';
 import Venue from '../models/Venue.js';
+import Event from '../models/Event.js';
 import ApiResponse from '../utils/apiResponse.js';
 import ApiError from '../utils/apiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -75,6 +77,9 @@ export const getVenues = asyncHandler(async (req, res) => {
 });
 
 export const getVenueById = asyncHandler(async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    throw new ApiError(400, 'Invalid venue ID format');
+  }
   const venue = await Venue.findById(req.params.id);
   if (!venue) {
     throw new ApiError(404, 'Venue not found');
@@ -99,6 +104,7 @@ export const createVenue = asyncHandler(async (req, res) => {
     city: resolvedCity,
     capacity,
     facilities: facilities || [],
+    createdBy: req.user?._id || null,
   };
 
   if (geoPoint) {
@@ -109,8 +115,90 @@ export const createVenue = asyncHandler(async (req, res) => {
   return res.status(201).json(new ApiResponse(201, { venue }, 'Venue created successfully'));
 });
 
+const assertVenueManagePermission = (venue, user) => {
+  const isAdmin = user?.role === 'super_admin';
+  const isOwner = venue.createdBy && venue.createdBy.toString() === user?._id?.toString();
+  if (!isAdmin && !isOwner) {
+    throw new ApiError(403, 'Forbidden: Only the venue creator or super admin can modify this venue');
+  }
+};
+
+export const updateVenue = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ApiError(400, 'Invalid venue ID format');
+  }
+
+  const venue = await Venue.findById(id);
+  if (!venue) {
+    throw new ApiError(404, 'Venue not found');
+  }
+
+  assertVenueManagePermission(venue, req.user);
+
+  const { name, address, city, lat, lng, latitude, longitude, coordinates, capacity, facilities } = req.body;
+
+  if (name !== undefined) venue.name = name;
+  if (address !== undefined) venue.address = address;
+  if (capacity !== undefined) venue.capacity = capacity;
+  if (facilities !== undefined) venue.facilities = facilities;
+
+  if (
+    city !== undefined ||
+    address !== undefined ||
+    lat !== undefined ||
+    lng !== undefined ||
+    latitude !== undefined ||
+    longitude !== undefined ||
+    coordinates !== undefined
+  ) {
+    const { resolvedCity, geoPoint } = resolveCityAndCoordinates({
+      city: city !== undefined ? city : venue.city,
+      address: address !== undefined ? address : venue.address,
+      lat: lat ?? latitude,
+      lng: lng ?? longitude,
+      coordinates,
+    });
+    venue.city = resolvedCity;
+    if (geoPoint) {
+      venue.coordinates = geoPoint;
+    }
+  }
+
+  await venue.save();
+  return res.status(200).json(new ApiResponse(200, { venue }, 'Venue updated successfully'));
+});
+
+export const deleteVenue = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ApiError(400, 'Invalid venue ID format');
+  }
+
+  const venue = await Venue.findById(id);
+  if (!venue) {
+    throw new ApiError(404, 'Venue not found');
+  }
+
+  assertVenueManagePermission(venue, req.user);
+
+  const activeEventExists = await Event.exists({
+    venueId: venue._id,
+    status: { $nin: ['cancelled', 'completed'] },
+  });
+
+  if (activeEventExists) {
+    throw new ApiError(409, 'Cannot delete venue while active events are scheduled at this location');
+  }
+
+  await venue.deleteOne();
+  return res.status(200).json(new ApiResponse(200, { venueId: id }, 'Venue deleted successfully'));
+});
+
 export default {
   getVenues,
   getVenueById,
   createVenue,
+  updateVenue,
+  deleteVenue,
 };

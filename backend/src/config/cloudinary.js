@@ -30,16 +30,20 @@ if (isCloudinaryConfigured()) {
  */
 export const uploadBufferToCloudinary = async (
   buffer,
-  { folder = 'gatherly/events', originalName = 'image.jpg' } = {}
+  { folder = 'gatherly/events', originalName = 'image.jpg', resourceType = 'image' } = {}
 ) => {
   if (isCloudinaryConfigured()) {
     return new Promise((resolve, reject) => {
+      const uploadOptions = {
+        folder,
+        resource_type: resourceType,
+      };
+      if (resourceType === 'image') {
+        uploadOptions.transformation = [{ quality: 'auto', fetch_format: 'auto' }];
+      }
+
       const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder,
-          resource_type: 'image',
-          transformation: [{ quality: 'auto', fetch_format: 'auto' }],
-        },
+        uploadOptions,
         (error, result) => {
           if (error) return reject(error);
           return resolve({
@@ -75,7 +79,7 @@ export const uploadBufferToCloudinary = async (
 /**
  * Delete a previously uploaded asset from Cloudinary or local fallback storage.
  */
-export const deleteFromCloudinary = async (publicId) => {
+export const deleteFromCloudinary = async (publicId, { resourceType = 'image' } = {}) => {
   if (!publicId) return;
 
   if (publicId.startsWith('local:')) {
@@ -88,7 +92,7 @@ export const deleteFromCloudinary = async (publicId) => {
   }
 
   if (isCloudinaryConfigured()) {
-    await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
+    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
   }
 };
 
