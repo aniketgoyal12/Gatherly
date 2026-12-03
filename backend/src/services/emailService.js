@@ -314,10 +314,94 @@ export const sendPasswordResetEmail = async ({ to, name = 'User', resetUrl }) =>
   });
 };
 
+/**
+ * 5. Email Address Verification Email
+ */
+export const sendVerificationEmail = async ({ to, name = 'User', verifyUrl }) => {
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: sans-serif; padding: 20px; background: #f8fafc;">
+      <div style="max-width: 500px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 10px; border: 1px solid #e2e8f0;">
+        <h2 style="color: #0f172a; margin-top: 0;">Verify Your Gatherly Email</h2>
+        <p>Hi ${name},</p>
+        <p>Welcome to Gatherly! Click the button below to verify your email address:</p>
+        <p style="margin: 24px 0;">
+          <a href="${verifyUrl}" style="background-color: #f97316; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Verify Email</a>
+        </p>
+        <p style="font-size: 12px; color: #64748b;">This link expires in 24 hours.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return await sendEmail({
+    to,
+    subject: '✉️ Verify Your Gatherly Email Address',
+    text: `Hi ${name}, verify your Gatherly email here: ${verifyUrl} (Valid for 24 hours)`,
+    html,
+  });
+};
+
+/**
+ * 6. B2B Tender & Vendor Lifecycle Update Email
+ */
+const escapeHtml = (value = '') =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+export const sendTenderUpdateEmail = async ({
+  to,
+  recipientName = 'Partner',
+  headline = 'Gatherly Procurement Update',
+  message = '',
+  actionUrl = '',
+  actionLabel = 'Open Gatherly Portal',
+}) => {
+  const safeName = escapeHtml(recipientName);
+  const safeHeadline = escapeHtml(headline);
+  const safeMessage = escapeHtml(message);
+  const safeLabel = escapeHtml(actionLabel);
+  const safeUrl = actionUrl ? escapeHtml(actionUrl) : '';
+
+  const actionButton = safeUrl
+    ? `<p style="margin: 24px 0;"><a href="${safeUrl}" style="background-color: #f97316; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">${safeLabel}</a></p>`
+    : '';
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: sans-serif; padding: 20px; background: #f8fafc;">
+      <div style="max-width: 560px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 10px; border: 1px solid #e2e8f0;">
+        <h2 style="color: #0f172a; margin-top: 0;">${safeHeadline}</h2>
+        <p>Hi ${safeName},</p>
+        <p style="color: #334155; line-height: 1.5;">${safeMessage}</p>
+        ${actionButton}
+        <p style="font-size: 12px; color: #64748b;">Sent by Gatherly B2B Event Operations</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  return await sendEmail({
+    to,
+    subject: `📋 ${headline}`,
+    text: `Hi ${recipientName},\n\n${message}${actionUrl ? `\n\n${actionLabel}: ${actionUrl}` : ''}`,
+    html,
+  });
+};
+
 export default {
   sendEmail,
   sendTicketConfirmationEmail,
   sendWaitlistPromotionEmail,
   sendEventReminderEmail,
   sendPasswordResetEmail,
+  sendVerificationEmail,
+  sendTenderUpdateEmail,
 };

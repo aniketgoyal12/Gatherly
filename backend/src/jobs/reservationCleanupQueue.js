@@ -1,10 +1,12 @@
 import Registration from '../models/Registration.js';
 import Payment from '../models/Payment.js';
 import Waitlist from '../models/Waitlist.js';
-import Event from '../models/Event.js';
 import Notification from '../models/Notification.js';
 import { emitToRoom } from '../config/socket.js';
-import { sendWaitlistPromotionEmail } from '../services/emailService.js';
+import {
+  promoteNextWaitlistUser,
+  releaseSeatAndPromoteWaitlist,
+} from '../services/waitlistService.js';
 
 /**
  * Reservation Cleanup & Waitlist Auto-Promotion Queue (Workflow 5 & ADR-005)
@@ -24,101 +26,97 @@ export const runReservationCleanup = async (ttlMinutes = DEFAULT_TTL_MINUTES) =>
   const expiryCutoff = new Date(Date.now() - ttlMinutes * 60 * 1000);
 
   try {
-    // 1. Find all expired reservations
+    let cleanedCount = 0;
+    let expiredOffersCount = 0;
+    let promotedCount = 0;
+
+    // 1. Find all expired temporary seat holds
     const expiredReservations = await Registration.find({
       bookingStatus: 'reserved',
       createdAt: { $lt: expiryCutoff },
     }).populate('eventId');
 
-    if (expiredReservations.length === 0) {
-      return { cleanedCount: 0, promotedCount: 0 };
+    if (expiredReservations.length > 0) {
+      console.log(`[Reservation Cleanup] Found ${expiredReservations.length} expired reservation(s)`);
     }
 
-    console.log(`[Reservation Cleanup] Found ${expiredReservations.length} expired reservation(s)`);
-
-    let cleanedCount = 0;
-    let promotedCount = 0;
-
     for (const reg of expiredReservations) {
-      // 2. Mark reservation expired
-      reg.bookingStatus = 'expired';
-      await reg.save();
+      // Atomically claim expiry so parallel workers never double-release seats
+      const expiredReg = await Registration.findOneAndUpdate(
+        { _id: reg._id, bookingStatus: 'reserved' },
+        { $set: { bookingStatus: 'expired' } },
+        { new: true }
+      );
+      if (!expiredReg) continue;
       cleanedCount++;
 
-      // 3. Mark any open Razorpay payment order as expired/failed
+      // Mark any open Razorpay payment order as expired/failed
       await Payment.updateMany(
-        { registrationId: reg._id, paymentStatus: 'created' },
-        { paymentStatus: 'failed' }
+        { registrationId: expiredReg._id, paymentStatus: 'created' },
+        { $set: { paymentStatus: 'failed' } }
       );
 
       const eventId = reg.eventId?._id || reg.eventId;
       const eventTitle = reg.eventId?.title || 'Gatherly Event';
 
-      // 4. Notify user that their reservation expired
+      // Notify user that their reservation expired
       await Notification.create({
-        userId: reg.userId,
+        userId: expiredReg.userId,
         title: 'Reservation Expired',
-        message: `Your reserved ticket for "${eventTitle}" has expired due to 15-minute checkout timeout.`,
+        message: `Your reserved ticket for "${eventTitle}" has expired due to ${ttlMinutes}-minute checkout timeout.`,
         type: 'reservation_expired',
+      });
+
+      emitToRoom(`user_${expiredReg.userId}`, 'reservation_expired', {
+        registrationId: expiredReg._id,
         eventId,
       });
 
-      emitToRoom(`user_${reg.userId}`, 'reservation_expired', {
-        registrationId: reg._id,
-        eventId,
-      });
-
-      // 5. Check Waitlist for this event (FIFO by lowest position)
-      const nextInLine = await Waitlist.findOne({
-        eventId,
-        status: 'waiting',
-      })
-        .sort({ position: 1 })
-        .populate('userId');
-
-      if (nextInLine && nextInLine.userId) {
-        // Promote waitlisted attendee to 'offered'
-        nextInLine.status = 'offered';
-        await nextInLine.save();
+      // Decrement event bookedCount safely & auto-promote next FIFO waitlisted attendee
+      const promoted = await releaseSeatAndPromoteWaitlist(eventId, { eventTitle });
+      if (promoted) {
         promotedCount++;
-
-        const attendeeUser = nextInLine.userId;
-        const attendeeName = attendeeUser.name || 'Attendee';
-        const attendeeEmail = attendeeUser.email;
-
-        // Create in-app Notification
-        await Notification.create({
-          userId: attendeeUser._id,
-          title: '🎉 Waitlist Alert: Seat Available!',
-          message: `A ticket opened up for "${eventTitle}". You have 15 minutes to claim your spot!`,
-          type: 'waitlist_promoted',
-          eventId,
-        });
-
-        // Real-time WebSocket Alert
-        emitToRoom(`user_${attendeeUser._id}`, 'waitlist_promoted', {
-          eventId,
-          eventTitle,
-          waitlistId: nextInLine._id,
-          claimMinutes: 15,
-        });
-
-        // Email Alert with direct claim link
-        if (attendeeEmail) {
-          sendWaitlistPromotionEmail({
-            to: attendeeEmail,
-            attendeeName,
-            eventTitle,
-            claimDeadlineMinutes: 15,
-            claimUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/events/${eventId}`,
-          }).catch((err) => console.warn('[Reservation Cleanup] Promotion email warning:', err.message));
-        }
-
-        console.log(`[Reservation Cleanup] Promoted waitlist user ${attendeeUser._id} for event "${eventTitle}"`);
       }
     }
 
-    return { cleanedCount, promotedCount };
+    // 2. Scan expired un-claimed waitlist offers ('offered' past TTL) and cascade to next user
+    const expiredOffers = await Waitlist.find({
+      status: 'offered',
+      offeredAt: { $lt: expiryCutoff },
+    }).populate('eventId', 'title');
+
+    for (const offer of expiredOffers) {
+      const updatedOffer = await Waitlist.findOneAndUpdate(
+        { _id: offer._id, status: 'offered' },
+        { $set: { status: 'expired' } },
+        { new: true }
+      );
+      if (!updatedOffer) continue;
+      expiredOffersCount++;
+
+      const eventId = offer.eventId?._id || offer.eventId;
+      const eventTitle = offer.eventId?.title || 'Gatherly Event';
+
+      await Notification.create({
+        userId: updatedOffer.userId,
+        title: 'Waitlist Offer Expired',
+        message: `Your priority seat offer for "${eventTitle}" expired after ${ttlMinutes} minutes.`,
+        type: 'reservation_expired',
+      });
+
+      emitToRoom(`user_${updatedOffer.userId}`, 'notification', {
+        title: 'Waitlist Offer Expired',
+        eventId,
+        waitlistId: updatedOffer._id,
+      });
+
+      const promotedNext = await promoteNextWaitlistUser(eventId, eventTitle);
+      if (promotedNext) {
+        promotedCount++;
+      }
+    }
+
+    return { cleanedCount, expiredOffersCount, promotedCount };
   } catch (error) {
     console.error('[Reservation Cleanup] Execution error:', error.message);
     return { error: error.message };
