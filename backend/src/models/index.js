@@ -15,6 +15,10 @@ import AiPlan from './AiPlan.js';
 import Feedback from './Feedback.js';
 import Notification from './Notification.js';
 import AuditLog from './AuditLog.js';
+import Tender from './Tender.js';
+import TenderBid from './TenderBid.js';
+import TenderQuestion from './TenderQuestion.js';
+import VendorReview from './VendorReview.js';
 
 export {
   User,
@@ -34,6 +38,10 @@ export {
   Feedback,
   Notification,
   AuditLog,
+  Tender,
+  TenderBid,
+  TenderQuestion,
+  VendorReview,
 };
 
 export default {
@@ -54,4 +62,8 @@ export default {
   Feedback,
   Notification,
   AuditLog,
+  Tender,
+  TenderBid,
+  TenderQuestion,
+  VendorReview,
 };

@@ -5,8 +5,8 @@ export const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   phone: z.string().optional(),
-  // Public signup creates attendee; separate toggle allows organizer. Staff & super_admin not allowed via signup.
-  role: z.enum(['attendee', 'organizer']).optional().default('attendee'),
+  // Public signup supports attendee, organizer (host), and vendor (agency/organisation). Staff & super_admin cannot self-signup.
+  role: z.enum(['attendee', 'organizer', 'vendor']).optional().default('attendee'),
   interests: z.array(z.string()).optional(),
 });
 
