@@ -32,8 +32,17 @@ const registrationSchema = new mongoose.Schema(
   }
 );
 
-// Compound index for user bookings per event
+// Compound index and partial unique constraint preventing duplicate active reservations per user
 registrationSchema.index({ eventId: 1, userId: 1 });
+registrationSchema.index(
+  { eventId: 1, userId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      bookingStatus: { $in: ['confirmed', 'reserved'] },
+    },
+  }
+);
 
 const Registration = mongoose.model('Registration', registrationSchema);
 

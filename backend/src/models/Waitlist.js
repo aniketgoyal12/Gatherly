@@ -25,6 +25,11 @@ const waitlistSchema = new mongoose.Schema(
       default: 'waiting',
       required: true,
     },
+    offeredAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
   },
   {
     timestamps: true,

@@ -10,6 +10,8 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { createSignedTicketToken, hashToken } from '../utils/hashQr.js';
 import { createOrder } from '../config/razorpay.js';
 import { enqueueTicketEmail } from '../jobs/ticketEmailQueue.js';
+import { runInTransaction } from '../utils/transactionHelper.js';
+import { executeRegistrationCancellationAndRefund } from '../services/refundHelper.js';
 
 /**
  * Register / Reserve Ticket (Workflow 5 & 8)
@@ -44,13 +46,31 @@ export const registerForEvent = asyncHandler(async (req, res) => {
     );
   }
 
-  // 4. Check capacity availability
-  const currentCount = await Registration.countDocuments({
-    eventId,
-    bookingStatus: { $in: ['confirmed', 'reserved'] },
-  });
+  // 4. Reconcile legacy/seeded bookedCount once if uninitialized, then atomically claim 1 seat
+  if (!event.bookedCount) {
+    const actualActiveCount = await Registration.countDocuments({
+      eventId,
+      bookingStatus: { $in: ['confirmed', 'reserved'] },
+    });
+    if (actualActiveCount > 0) {
+      await Event.updateOne(
+        { _id: eventId, bookedCount: 0 },
+        { $set: { bookedCount: actualActiveCount } }
+      );
+    }
+  }
 
-  if (currentCount >= event.capacity) {
+  const claimedEvent = await Event.findOneAndUpdate(
+    {
+      _id: eventId,
+      status: 'published',
+      $expr: { $lt: ['$bookedCount', '$capacity'] },
+    },
+    { $inc: { bookedCount: 1 } },
+    { new: true }
+  );
+
+  if (!claimedEvent) {
     return res.status(200).json(
       new ApiResponse(
         200,
@@ -65,94 +85,133 @@ export const registerForEvent = asyncHandler(async (req, res) => {
     );
   }
 
-  // 5. Handle Free Event (Price === 0)
-  if (!event.ticketPrice || event.ticketPrice === 0 || ticketType === 'free') {
+  let createdPaidRegistrationId = null;
+
+  try {
+    // 5. Handle Free Event (Price === 0) inside transaction
+    if (!event.ticketPrice || event.ticketPrice === 0 || ticketType === 'free') {
+      const freeTx = await runInTransaction(async (session) => {
+        const sessionOpt = session ? { session } : {};
+
+        const registration = new Registration({
+          userId,
+          eventId,
+          ticketType,
+          bookingStatus: 'confirmed',
+        });
+        await registration.save(sessionOpt);
+
+        const ticket = new Ticket({
+          registrationId: registration._id,
+          ticketStatus: 'valid',
+        });
+        const signedToken = createSignedTicketToken(ticket._id, registration._id, userId);
+        ticket.tokenHash = hashToken(signedToken);
+        await ticket.save(sessionOpt);
+
+        await Waitlist.findOneAndUpdate(
+          { eventId, userId, status: 'offered' },
+          { $set: { status: 'claimed' } },
+          sessionOpt
+        );
+
+        const notif = new Notification({
+          userId,
+          title: 'Ticket Confirmed!',
+          message: `You are confirmed for "${event.title}". Access your QR ticket in My Tickets.`,
+          type: 'ticket_confirmed',
+        });
+        await notif.save(sessionOpt);
+
+        return { registration, ticket, signedToken };
+      });
+
+      const { registration, ticket, signedToken } = freeTx;
+
+      if (req.user?.email) {
+        enqueueTicketEmail({
+          to: req.user.email,
+          attendeeName: req.user.name,
+          eventTitle: event.title,
+          eventDate: event.startDate,
+          ticketId: ticket._id,
+          ticketType,
+          rawQrToken: signedToken,
+        });
+      }
+
+      return res.status(201).json(
+        new ApiResponse(
+          201,
+          {
+            registration,
+            ticket: {
+              id: ticket._id,
+              ticketStatus: ticket.ticketStatus,
+              rawQrToken: signedToken,
+            },
+          },
+          'Free ticket confirmed successfully'
+        )
+      );
+    }
+
+    // 6. Handle Paid Event -> Reserve seat & create Razorpay Payment Order
     const registration = await Registration.create({
       userId,
       eventId,
       ticketType,
-      bookingStatus: 'confirmed',
+      bookingStatus: 'reserved',
+    });
+    createdPaidRegistrationId = registration._id;
+
+    await Waitlist.findOneAndUpdate(
+      { eventId, userId, status: 'offered' },
+      { $set: { status: 'claimed' } }
+    );
+
+    const rzpOrder = await createOrder({
+      amount: event.ticketPrice,
+      currency: 'INR',
+      receipt: `reg_${registration._id}`,
     });
 
-    const ticket = new Ticket({
+    await Payment.create({
       registrationId: registration._id,
-      ticketStatus: 'valid',
+      amount: event.ticketPrice,
+      currency: 'INR',
+      gatewayOrderId: rzpOrder.id,
+      paymentStatus: 'created',
     });
-    const signedToken = createSignedTicketToken(ticket._id, registration._id, userId);
-    ticket.tokenHash = hashToken(signedToken);
-    await ticket.save();
-
-    await Notification.create({
-      userId,
-      title: 'Ticket Confirmed!',
-      message: `You are confirmed for "${event.title}". Access your QR ticket in My Tickets.`,
-      type: 'ticket_confirmed',
-    });
-
-    if (req.user?.email) {
-      enqueueTicketEmail({
-        to: req.user.email,
-        attendeeName: req.user.name,
-        eventTitle: event.title,
-        eventDate: event.startDate,
-        ticketId: ticket._id,
-        ticketType,
-        rawQrToken: signedToken,
-      });
-    }
 
     return res.status(201).json(
       new ApiResponse(
         201,
         {
-          registration,
-          ticket: {
-            id: ticket._id,
-            ticketStatus: ticket.ticketStatus,
-            rawQrToken: signedToken,
-          },
+          registrationId: registration._id,
+          orderId: rzpOrder.id,
+          amount: event.ticketPrice,
+          currency: 'INR',
+          keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder',
+          expiresInMinutes: 10,
         },
-        'Free ticket confirmed successfully'
+        'Ticket temporarily reserved. Proceed to Razorpay checkout.'
       )
     );
+  } catch (err) {
+    if (createdPaidRegistrationId) {
+      await Registration.deleteOne({ _id: createdPaidRegistrationId }).catch(() => {});
+    }
+    await Event.updateOne(
+      { _id: eventId, bookedCount: { $gt: 0 } },
+      { $inc: { bookedCount: -1 } }
+    ).catch(() => {});
+
+    if (err?.code === 11000) {
+      throw new ApiError(409, 'You already have an active registration or reservation for this event.');
+    }
+    throw err;
   }
-
-  // 6. Handle Paid Event -> Payment Flow
-  const registration = await Registration.create({
-    userId,
-    eventId,
-    ticketType,
-    bookingStatus: 'reserved',
-  });
-
-  const rzpOrder = await createOrder({
-    amount: event.ticketPrice,
-    currency: 'INR',
-    receipt: `reg_${registration._id}`,
-  });
-
-  await Payment.create({
-    registrationId: registration._id,
-    amount: event.ticketPrice,
-    currency: 'INR',
-    gatewayOrderId: rzpOrder.id,
-    paymentStatus: 'created',
-  });
-
-  return res.status(201).json(
-    new ApiResponse(
-      201,
-      {
-        registrationId: registration._id,
-        orderId: rzpOrder.id,
-        amount: event.ticketPrice,
-        currency: 'INR',
-        keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder',
-        expiresInMinutes: 10,
-      },
-      'Ticket temporarily reserved. Proceed to Razorpay checkout.'
-    )
-  );
 });
 
 /**
@@ -181,12 +240,29 @@ export const joinWaitlist = asyncHandler(async (req, res) => {
   const highestPos = await Waitlist.findOne({ eventId }).sort({ position: -1 });
   const position = highestPos ? highestPos.position + 1 : 1;
 
-  const waitlist = await Waitlist.create({
-    eventId,
-    userId,
-    position,
-    status: 'waiting',
-  });
+  let waitlist;
+  try {
+    waitlist = await Waitlist.create({
+      eventId,
+      userId,
+      position,
+      status: 'waiting',
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      const raceWaitlist = await Waitlist.findOne({ eventId, userId });
+      if (raceWaitlist) {
+        return res.status(200).json(
+          new ApiResponse(
+            200,
+            { waitlist: raceWaitlist },
+            `You are already on the waitlist at position #${raceWaitlist.position}`
+          )
+        );
+      }
+    }
+    throw err;
+  }
 
   return res.status(201).json(
     new ApiResponse(
@@ -225,28 +301,25 @@ export const cancelRegistration = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Forbidden: You do not own this registration');
   }
 
-  if (registration.bookingStatus === 'cancelled') {
-    throw new ApiError(400, 'Registration is already cancelled');
-  }
-
-  registration.bookingStatus = 'cancelled';
-  await registration.save();
-
-  // Cancel associated ticket
-  await Ticket.findOneAndUpdate(
-    { registrationId: registration._id },
-    { $set: { ticketStatus: 'cancelled' } }
-  );
-
-  // Mark payment refund_pending if paid
-  const payment = await Payment.findOne({ registrationId: registration._id });
-  if (payment && payment.paymentStatus === 'paid') {
-    payment.paymentStatus = 'refund_pending';
-    await payment.save();
-  }
+  const { registration: updatedRegistration, payment, refund, promotedWaitlist } =
+    await executeRegistrationCancellationAndRefund({
+      registration,
+      reason: req.body?.reason || 'Cancelled by attendee',
+      requirePaidPayment: false,
+      actorUserId: req.user._id,
+    });
 
   return res.status(200).json(
-    new ApiResponse(200, { registration, payment }, 'Booking cancelled successfully. Refund initiated if applicable.')
+    new ApiResponse(
+      200,
+      {
+        registration: updatedRegistration,
+        payment,
+        refundId: refund?.id || payment?.gatewayRefundId || null,
+        waitlistPromoted: Boolean(promotedWaitlist),
+      },
+      'Booking cancelled successfully. Refund initiated if applicable.'
+    )
   );
 });
 

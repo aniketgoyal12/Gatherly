@@ -41,6 +41,49 @@ const eventSchema = new mongoose.Schema(
       required: [true, 'Event capacity is required'],
       min: [1, 'Capacity must be at least 1'],
     },
+    bookedCount: {
+      type: Number,
+      default: 0,
+      min: [0, 'Booked seat count cannot be negative'],
+    },
+    executionMode: {
+      type: String,
+      enum: ['self_managed', 'tender'],
+      default: 'self_managed',
+      required: true,
+      index: true,
+    },
+    publicTicketingAfterAward: {
+      type: Boolean,
+      default: true,
+    },
+    city: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
+    eventFormat: {
+      type: String,
+      enum: ['indoor', 'outdoor', 'hybrid'],
+      default: 'indoor',
+    },
+    venueStatus: {
+      type: String,
+      enum: ['host_has_venue', 'vendor_to_propose'],
+      default: 'host_has_venue',
+    },
+    assignedVendors: {
+      type: [
+        {
+          vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true },
+          userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          requirementIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
     ticketPrice: {
       type: Number,
       required: [true, 'Ticket price is required'],

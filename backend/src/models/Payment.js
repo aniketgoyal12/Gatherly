@@ -29,6 +29,20 @@ const paymentSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    gatewayRefundId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    refundReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    refundedAt: {
+      type: Date,
+      default: null,
+    },
     paymentStatus: {
       type: String,
       enum: ['created', 'pending', 'paid', 'failed', 'refund_pending', 'refunded', 'partially_refunded'],
