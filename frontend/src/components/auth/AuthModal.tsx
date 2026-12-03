@@ -72,7 +72,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [signupPhone, setSignupPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [isOrganizerSignup, setIsOrganizerSignup] = useState(false);
+  const [signupRole, setSignupRole] = useState<'attendee' | 'organizer' | 'vendor'>('attendee');
 
   // UI state
   const [showPassword, setShowPassword] = useState(false);
@@ -86,6 +86,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setConfirmPassword('');
     setShowPassword(false);
     setRecognizedUser(null);
+    setSignupRole('attendee');
   };
 
   const handleClose = () => {
@@ -258,7 +259,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setSubmitting(true);
     try {
-      const assignedRole: UserRole = isOrganizerSignup ? 'organizer' : 'attendee';
+      const assignedRole: UserRole = signupRole;
       const registeredUser = await register(
         name.trim(),
         signupEmail.trim(),
@@ -460,15 +461,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { email: 'attendee@gatherly.com', label: 'Attendee', icon: <Ticket className="w-3.5 h-3.5 text-emerald-600" /> },
-                    { email: 'organizer@gatherly.com', label: 'Organizer', icon: <CalendarCheck className="w-3.5 h-3.5 text-coral-500" /> },
+                    { email: 'organizer@gatherly.com', label: 'Organizer / Host', icon: <CalendarCheck className="w-3.5 h-3.5 text-coral-500" /> },
+                    { email: 'vendor@gatherly.com', label: 'Vendor Org', icon: <Building className="w-3.5 h-3.5 text-amber-600" /> },
                     { email: 'staff@gatherly.com', label: 'Gate Staff', icon: <ShieldCheck className="w-3.5 h-3.5 text-blue-600" /> },
-                    { email: 'admin@gatherly.com', label: 'Super Admin', icon: <Building className="w-3.5 h-3.5 text-purple-600" /> },
-                  ].map((demo) => (
+                    { email: 'admin@gatherly.com', label: 'Super Admin', icon: <ShieldCheck className="w-3.5 h-3.5 text-purple-600" /> },
+                  ].map((demo, idx, arr) => (
                     <button
                       key={demo.email}
                       type="button"
                       onClick={() => handleDemoQuickFill(demo.email, demo.label)}
-                      className="flex items-center gap-2 p-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 border border-cream-300 text-left transition-colors cursor-pointer"
+                      className={`flex items-center gap-2 p-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 border border-cream-300 text-left transition-colors cursor-pointer ${
+                        idx === arr.length - 1 && arr.length % 2 === 1 ? 'col-span-2' : ''
+                      }`}
                     >
                       {demo.icon}
                       <div className="min-w-0">
@@ -656,25 +660,58 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 />
               </div>
 
-              {/* Register as Organizer Option */}
-              <label
-                htmlFor="modalOrganizerToggle"
-                className="p-3 rounded-2xl bg-cream-100 border border-cream-300 flex items-center justify-between cursor-pointer hover:border-coral-400 transition-colors"
-              >
-                <div className="space-y-0.5 pr-2">
-                  <span className="text-xs font-bold text-navy-950 block">Register as Organizer</span>
-                  <span className="text-[11px] text-navy-500 block">
-                    Host events & manage staff (instant active organizer account)
-                  </span>
+              {/* Account Role Selector */}
+              <div className="space-y-1.5" role="radiogroup" aria-label="Select account role">
+                <span className="text-xs font-bold text-navy-900 block">
+                  Joining Gatherly as
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    {
+                      role: 'attendee' as const,
+                      label: 'Attendee',
+                      sub: 'Book QR passes',
+                      icon: <Ticket className="w-4 h-4" />,
+                    },
+                    {
+                      role: 'organizer' as const,
+                      label: 'Event Host',
+                      sub: 'Post event tenders',
+                      icon: <CalendarCheck className="w-4 h-4" />,
+                    },
+                    {
+                      role: 'vendor' as const,
+                      label: 'Organisation',
+                      sub: 'Bid & execute events',
+                      icon: <Building className="w-4 h-4" />,
+                    },
+                  ].map((opt) => {
+                    const active = signupRole === opt.role;
+                    return (
+                      <button
+                        key={opt.role}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setSignupRole(opt.role)}
+                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
+                          active
+                            ? 'bg-coral-50 border-coral-500 text-coral-800 shadow-xs'
+                            : 'bg-cream-100 border-cream-300 text-navy-800 hover:border-coral-300'
+                        }`}
+                      >
+                        <div className={active ? 'text-coral-600' : 'text-navy-500'}>{opt.icon}</div>
+                        <span className="text-xs font-extrabold block leading-tight">
+                          {opt.label}
+                        </span>
+                        <span className="text-[10px] text-navy-500 block leading-snug">
+                          {opt.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <input
-                  id="modalOrganizerToggle"
-                  type="checkbox"
-                  checked={isOrganizerSignup}
-                  onChange={(e) => setIsOrganizerSignup(e.target.checked)}
-                  className="w-4 h-4 text-coral-500 rounded border-cream-300 focus:ring-coral-500 cursor-pointer"
-                />
-              </label>
+              </div>
 
               <Button
                 type="submit"
@@ -684,7 +721,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="w-full rounded-2xl"
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                {isOrganizerSignup ? 'Create Organizer Account' : 'Create Account & Continue'}
+                {signupRole === 'organizer'
+                  ? 'Create Event Host Account'
+                  : signupRole === 'vendor'
+                    ? 'Create Organisation Account'
+                    : 'Create Account & Continue'}
               </Button>
             </form>
           )}

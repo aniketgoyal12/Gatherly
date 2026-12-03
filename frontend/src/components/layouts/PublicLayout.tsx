@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, Suspense, lazy } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useLocationFilter, POPULAR_CITIES } from '@/context/LocationContext';
+import { NotificationPopover } from '@/components/common/NotificationPopover';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -35,6 +36,7 @@ import {
   Settings,
   Ticket,
   CalendarPlus,
+  Building2,
 } from 'lucide-react';
 
 const SEARCH_CATEGORIES = [
@@ -426,19 +428,21 @@ export const PublicLayout: React.FC = () => {
                       Staff Station
                     </Button>
                   )}
+                  {user.role === 'vendor' && (
+                    <Button
+                      to="/vendor/dashboard"
+                      variant="cream"
+                      size="sm"
+                      leftIcon={<Briefcase className="w-3.5 h-3.5 text-coral-500" />}
+                    >
+                      Agency Hub
+                    </Button>
+                  )}
                 </div>
               )}
 
               {isAuthenticated && (
-                <Link
-                  to="/notifications"
-                  className="relative p-2 rounded-xl text-navy-700 hover:bg-cream-200 transition-colors"
-                  title="Notifications"
-                  aria-label="Notifications"
-                >
-                  <Bell className="w-4 h-4" />
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral-500" />
-                </Link>
+                <NotificationPopover buttonClassName="relative p-2 rounded-xl text-navy-700 hover:bg-cream-200 transition-colors cursor-pointer" />
               )}
 
               {isAuthenticated && user ? (
@@ -538,6 +542,24 @@ export const PublicLayout: React.FC = () => {
                             <QrCode className="w-4 h-4 text-emerald-600" />
                             <span>Staff Gate Station</span>
                           </Link>
+                        )}
+                        {user.role === 'vendor' && (
+                          <>
+                            <Link
+                              to="/vendor/dashboard"
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-navy-900 hover:bg-cream-200/80 transition-colors"
+                            >
+                              <LayoutDashboard className="w-4 h-4 text-coral-500" />
+                              <span>Agency Hub</span>
+                            </Link>
+                            <Link
+                              to="/vendor/tenders"
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-navy-900 hover:bg-cream-200/80 transition-colors"
+                            >
+                              <Briefcase className="w-4 h-4 text-coral-500" />
+                              <span>Open Tenders</span>
+                            </Link>
+                          </>
                         )}
 
                         <Link
@@ -719,6 +741,26 @@ export const PublicLayout: React.FC = () => {
 
             <div className="hidden lg:flex items-center gap-4 text-xs font-semibold shrink-0">
               <Link
+                to="/tenders"
+                className={`inline-flex items-center gap-1.5 py-2 transition-colors ${
+                  isActive('/tenders') ? 'text-coral-600 font-bold' : 'text-navy-600 hover:text-navy-950'
+                }`}
+              >
+                <Briefcase className="w-3.5 h-3.5 text-coral-500" />
+                <span>Open Tenders</span>
+              </Link>
+              <Link
+                to="/vendors"
+                className={`inline-flex items-center gap-1.5 py-2 transition-colors ${
+                  location.pathname.startsWith('/vendors')
+                    ? 'text-coral-600 font-bold'
+                    : 'text-navy-600 hover:text-navy-950'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5 text-coral-500" />
+                <span>Agencies</span>
+              </Link>
+              <Link
                 to="/search"
                 className={`inline-flex items-center gap-1.5 py-2 transition-colors ${
                   isActive('/search') ? 'text-coral-600 font-bold' : 'text-navy-600 hover:text-navy-950'
@@ -748,6 +790,20 @@ export const PublicLayout: React.FC = () => {
                 className="block px-3 py-2 rounded-xl text-sm font-semibold text-navy-900 hover:bg-cream-200"
               >
                 Explore All Events
+              </Link>
+              <Link
+                to="/tenders"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-xl text-sm font-semibold text-coral-600 hover:bg-cream-200"
+              >
+                Open Event Tenders
+              </Link>
+              <Link
+                to="/vendors"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-xl text-sm font-semibold text-navy-900 hover:bg-cream-200"
+              >
+                Verified Agencies
               </Link>
             </div>
 
@@ -794,6 +850,15 @@ export const PublicLayout: React.FC = () => {
                     className="block px-3 py-2 rounded-xl text-sm font-semibold text-emerald-600 hover:bg-cream-200"
                   >
                     Staff Gate Scanner
+                  </Link>
+                )}
+                {user.role === 'vendor' && (
+                  <Link
+                    to="/vendor/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block px-3 py-2 rounded-xl text-sm font-semibold text-coral-600 hover:bg-cream-200"
+                  >
+                    Agency Hub & Bids
                   </Link>
                 )}
 
@@ -940,8 +1005,13 @@ export const PublicLayout: React.FC = () => {
                   </Link>
                 </li>
                 <li>
-                  <Link to="/organizer/ai-planner" className="hover:text-coral-400 transition-colors">
-                    AI Event Studio
+                  <Link to="/tenders" className="hover:text-coral-400 transition-colors">
+                    Open Event Tenders
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/vendors" className="hover:text-coral-400 transition-colors">
+                    Verified Agencies
                   </Link>
                 </li>
                 <li>

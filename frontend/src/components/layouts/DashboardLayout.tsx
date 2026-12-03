@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { NotificationPopover } from '@/components/common/NotificationPopover';
 import { Badge } from '@/components/ui/Badge';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
@@ -24,6 +25,9 @@ import {
   X,
   User as UserIcon,
   Settings,
+  Briefcase,
+  Building2,
+  Gavel,
 } from 'lucide-react';
 
 interface NavItem {
@@ -55,10 +59,22 @@ export const DashboardLayout: React.FC = () => {
       icon: <CalendarPlus className="w-4 h-4" />,
     },
     {
-      label: 'AI Planner',
-      description: 'Generate schedules & turnout forecasts',
-      href: '/organizer/ai-planner',
-      icon: <Sparkles className="w-4 h-4 text-coral-500" />,
+      label: 'Launch Tender',
+      description: 'Float open RFPs & compare org bids',
+      href: '/organizer/create-event?mode=tender',
+      icon: <Briefcase className="w-4 h-4 text-coral-500" />,
+    },
+    {
+      label: 'Tenders & Contracts',
+      description: 'Track RFPs, Q&A & awarded deals',
+      href: '/organizer/tenders',
+      icon: <Gavel className="w-4 h-4" />,
+    },
+    {
+      label: 'Verified Agencies',
+      description: 'Scout vetted event suppliers & teams',
+      href: '/vendors',
+      icon: <Building2 className="w-4 h-4" />,
     },
     {
       label: 'Budget Tracker',
@@ -122,15 +138,51 @@ export const DashboardLayout: React.FC = () => {
     },
   ];
 
+  const vendorNav: NavItem[] = [
+    {
+      label: 'Overview & Bids',
+      description: 'Submitted bids, counters & contracts',
+      href: '/vendor/dashboard',
+      icon: <LayoutDashboard className="w-4 h-4" />,
+    },
+    {
+      label: 'Open Tenders',
+      description: 'Browse briefs & submit offers',
+      href: '/vendor/tenders',
+      icon: <Briefcase className="w-4 h-4 text-coral-500" />,
+    },
+    {
+      label: 'Org Profile',
+      description: 'Services, cities, GST & portfolio',
+      href: '/vendor/profile',
+      icon: <Building2 className="w-4 h-4" />,
+    },
+  ];
+
   const navItems =
-    role === 'super_admin' ? adminNav : role === 'staff' ? staffNav : organizerNav;
+    role === 'super_admin'
+      ? adminNav
+      : role === 'staff'
+        ? staffNav
+        : role === 'vendor'
+          ? vendorNav
+          : organizerNav;
 
   const isActive = (path: string) => {
     if (path === '/organizer/dashboard') {
       return location.pathname === '/organizer/dashboard' || location.pathname === '/organizer';
     }
+    if (path === '/vendor/dashboard') {
+      return location.pathname === '/vendor/dashboard' || location.pathname === '/vendor';
+    }
+    if (path === '/organizer/create-event?mode=tender') {
+      return location.pathname === '/organizer/create-event' && location.search.includes('mode=tender');
+    }
     if (path === '/organizer/create-event') {
-      return location.pathname === '/organizer/create-event' || location.pathname === '/organizer/events/new';
+      return (
+        (location.pathname === '/organizer/create-event' || location.pathname === '/organizer/events/new') &&
+        !location.search.includes('mode=tender')
+      );
     }
     if (path === '/admin/dashboard') {
       return location.pathname === '/admin/dashboard' || location.pathname === '/admin';
@@ -166,9 +218,16 @@ export const DashboardLayout: React.FC = () => {
           href: '/staff/scanner',
           icon: <QrCode className="w-4 h-4 text-coral-600 dark:text-coral-400" />,
         }
+      : role === 'vendor'
+      ? {
+          title: 'Browse Open Tenders',
+          subtitle: 'Submit itemized offers for live events',
+          href: '/vendor/tenders',
+          icon: <Briefcase className="w-4 h-4 text-coral-600 dark:text-coral-400" />,
+        }
       : {
           title: 'Launch a New Event',
-          subtitle: 'Create & submit with AI Planning',
+          subtitle: 'Create events & invite tenders',
           href: '/organizer/create-event',
           icon: <Sparkles className="w-4 h-4 text-coral-600 dark:text-coral-400" />,
         };
@@ -246,15 +305,7 @@ export const DashboardLayout: React.FC = () => {
               <ExternalLink className="w-3.5 h-3.5 text-navy-500" />
             </Link>
 
-            <Link
-              to="/notifications"
-              className="p-2 rounded-full text-navy-700 hover:text-navy-950 hover:bg-cream-200 transition-colors relative"
-              title="Notifications"
-              aria-label="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral-500" />
-            </Link>
+            <NotificationPopover />
 
             {/* Three-Line Workspace Drawer Trigger */}
             <button
