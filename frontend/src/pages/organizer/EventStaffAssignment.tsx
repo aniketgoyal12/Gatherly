@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { useConfirm } from '@/context/ConfirmContext';
+import { useToast } from '@/context/ToastContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -11,7 +13,6 @@ import {
   UserPlus,
   Trash2,
   ArrowLeft,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
   Key,
@@ -31,6 +32,8 @@ interface StaffAssignment {
 
 export const EventStaffAssignment: React.FC = () => {
   const { id: eventId } = useParams<{ id: string }>();
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const [staffList, setStaffList] = useState<StaffAssignment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,14 +97,21 @@ export const EventStaffAssignment: React.FC = () => {
 
   const handleRemoveStaff = async (staffId: string) => {
     if (!eventId) return;
-    if (!confirm('Are you sure you want to remove this staff assignment?')) return;
+    const confirmed = await confirm({
+      title: 'Remove Staff Shift',
+      message: 'Are you sure you want to remove this staff assignment from the gate roster?',
+      confirmText: 'Remove Staff',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
 
     try {
       await apiClient.delete(`/events/${eventId}/staff/${staffId}`);
       setStaffList((prev) => prev.filter((s) => s._id !== staffId && s.userId?._id !== staffId));
+      toast.success('Staff shift removed from gate roster.');
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { message?: string } } };
-      alert(axiosErr.response?.data?.message || 'Failed to remove staff.');
+      toast.error(axiosErr.response?.data?.message || 'Failed to remove staff.');
     }
   };
 

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '@/api/client';
-import type { Event, Registration, Task, TaskStatus, TaskPriority } from '@/types';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
+import { useToast } from '@/context/ToastContext';
+import type { Event, Task, TaskStatus, TaskPriority } from '@/types';
+import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
@@ -11,22 +12,17 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import {
   Users,
   Search,
-  Filter,
   Download,
   Plus,
   CheckCircle2,
   Clock,
   AlertCircle,
-  Calendar,
   Check,
-  Tag,
   Kanban,
   ListTodo,
   ChevronRight,
-  UserCheck,
   Mail,
   ShieldCheck,
-  ArrowRight,
   RefreshCw,
 } from 'lucide-react';
 
@@ -55,18 +51,19 @@ interface ExtendedRegistration {
 }
 
 export const RegistrationsMgmt: React.FC = () => {
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlEventId = searchParams.get('eventId') || '';
 
   // Event Selector State
   const [events, setEvents] = useState<Event[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>(urlEventId);
-  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [, setIsLoadingEvents] = useState(false);
 
   // Registrations State
   const [registrations, setRegistrations] = useState<ExtendedRegistration[]>([]);
   const [isLoadingRegistrations, setIsLoadingRegistrations] = useState(false);
-  const [registrationsError, setRegistrationsError] = useState<string | null>(null);
+  const [, setRegistrationsError] = useState<string | null>(null);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');
@@ -75,7 +72,7 @@ export const RegistrationsMgmt: React.FC = () => {
 
   // Tasks State (Operations Kanban)
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [isLoadingTasks, setIsLoadingTasks] = useState(false);
+  const [, setIsLoadingTasks] = useState(false);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskPriority, setTaskPriority] = useState<TaskPriority>('medium');
@@ -213,7 +210,7 @@ export const RegistrationsMgmt: React.FC = () => {
   // Client-side CSV Export
   const handleExportCSV = () => {
     if (filteredRegistrations.length === 0) {
-      alert('No attendee registrations to export.');
+      toast.info('No attendee registrations to export.');
       return;
     }
 

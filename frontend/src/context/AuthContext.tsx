@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { User, UserRole, ApiResponse } from '@/types';
 import { apiClient } from '@/api/client';
+import { useToast } from '@/context/ToastContext';
 
 interface AuthContextType {
   user: User | null;
@@ -45,6 +46,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authModalReturnUrl, setAuthModalReturnUrl] = useState<string | null>(null);
+  const toast = useToast();
+  const isLoggingOutRef = useRef(isLoggingOut);
+
+  useEffect(() => {
+    isLoggingOutRef.current = isLoggingOut;
+  }, [isLoggingOut]);
+
+  // Listen for 401 token-refresh failures from Axios client so React state stays synced
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      setUser(null);
+      setToken(null);
+      localStorage.removeItem('gatherly_user');
+      localStorage.removeItem('gatherly_token');
+      if (!isLoggingOutRef.current) {
+        toast.warning('Your session expired. Please sign in again.');
+      }
+    };
+
+    window.addEventListener('gatherly:auth-expired', handleAuthExpired);
+    return () => window.removeEventListener('gatherly:auth-expired', handleAuthExpired);
+  }, [toast]);
 
   const openAuthModal = useCallback((returnUrl?: string | null) => {
     setAuthModalReturnUrl(returnUrl || null);

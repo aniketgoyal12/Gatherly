@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -30,6 +30,7 @@ interface ResultLocationState {
 }
 
 export const CheckInResult: React.FC = () => {
+  const [fallbackTime] = useState(() => new Date().toLocaleTimeString());
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -93,7 +94,7 @@ export const CheckInResult: React.FC = () => {
                 <span className="font-mono text-navy-950">
                   {state.data?.ticket?.checkedInAt
                     ? new Date(state.data.ticket.checkedInAt).toLocaleTimeString()
-                    : new Date().toLocaleTimeString()}
+                    : fallbackTime}
                 </span>
               </div>
 

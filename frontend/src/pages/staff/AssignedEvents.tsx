@@ -14,7 +14,6 @@ import {
   Users,
   AlertCircle,
   RefreshCw,
-  Shield,
 } from 'lucide-react';
 
 interface StaffEvent extends Event {

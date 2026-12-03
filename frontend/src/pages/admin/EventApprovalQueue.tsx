@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '@/api/client';
+import { useToast } from '@/context/ToastContext';
 import type { Event } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 
 export const EventApprovalQueue: React.FC = () => {
+  const toast = useToast();
   const [pendingEvents, setPendingEvents] = useState<Event[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,11 +61,13 @@ export const EventApprovalQueue: React.FC = () => {
     setSuccessBanner(null);
     try {
       await apiClient.patch(`/events/${eid}/approval`, { action: 'approve' });
-      setSuccessBanner(`"${event.title}" has been approved and published to the public portal!`);
+      const msg = `"${event.title}" has been approved and published to the public portal!`;
+      setSuccessBanner(msg);
+      toast.success(msg);
       await fetchPendingEvents();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      alert(e.response?.data?.message || 'Failed to approve event');
+      toast.error(e.response?.data?.message || 'Failed to approve event');
     } finally {
       setActionLoadingId(null);
     }
@@ -220,7 +224,7 @@ export const EventApprovalQueue: React.FC = () => {
                           </Badge>
                         </div>
                         <span className="text-[11px] text-navy-500 font-mono">
-                          Submitted {new Date(event.createdAt || Date.now()).toLocaleDateString()}
+                          Submitted {event.createdAt ? new Date(event.createdAt).toLocaleDateString() : 'Recently'}
                         </span>
                       </div>
 

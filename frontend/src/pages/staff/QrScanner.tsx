@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import { apiClient } from '@/api/client';
+import { useToast } from '@/context/ToastContext';
 import type { Event } from '@/types';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -19,13 +20,13 @@ import {
   XCircle,
   RotateCcw,
   AlertCircle,
-  Users,
 } from 'lucide-react';
 
 interface CheckInOutcome {
   status: 'success' | 'duplicate' | 'invalid';
   title: string;
   message: string;
+  checkedInDisplayTime?: string;
   ticket?: {
     id?: string;
     ticketStatus?: string;
@@ -39,8 +40,9 @@ interface CheckInOutcome {
 }
 
 export const QrScanner: React.FC = () => {
+  const toast = useToast();
   const { eventId: pathEventId } = useParams<{ eventId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const activeEventId = pathEventId || searchParams.get('eventId') || '';
@@ -48,7 +50,7 @@ export const QrScanner: React.FC = () => {
   // Events list & Selected Event
   const [events, setEvents] = useState<Event[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>(activeEventId);
-  const [isLoadingEvents, setIsLoadingEvents] = useState(false);
+  const [, setIsLoadingEvents] = useState(false);
 
   // Scanner State
   const [isScanning, setIsScanning] = useState(false);
@@ -101,7 +103,7 @@ export const QrScanner: React.FC = () => {
   // 2. Process Token Check-In
   const processCheckInToken = async (token: string) => {
     if (!selectedEventId) {
-      alert('Please select an assigned event before verifying tickets.');
+      toast.warning('Please select an assigned event before verifying tickets.');
       return;
     }
 
@@ -116,6 +118,7 @@ export const QrScanner: React.FC = () => {
         status: 'success',
         title: 'ACCESS GRANTED',
         message: 'Ticket verified and admission recorded.',
+        checkedInDisplayTime: new Date().toLocaleTimeString(),
         ticket: data?.ticket,
         liveTotalCheckedIn: data?.liveTotalCheckedIn,
       });
@@ -404,7 +407,7 @@ export const QrScanner: React.FC = () => {
                     <span className="font-mono font-bold text-navy-950">
                       {resultOutcome.ticket?.checkedInAt
                         ? new Date(resultOutcome.ticket.checkedInAt).toLocaleTimeString()
-                        : new Date().toLocaleTimeString()}
+                        : resultOutcome.checkedInDisplayTime || 'Just now'}
                     </span>
                   </div>
                   {resultOutcome.liveTotalCheckedIn !== undefined && (

@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { apiClient } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
+import { CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 
 export const VerifyEmail: React.FC = () => {
   const { token } = useParams<{ token: string }>();

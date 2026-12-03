@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '@/api/client';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { ApiResponse, NotificationItem } from '@/types';
@@ -9,15 +8,12 @@ import {
   Bell,
   CheckCheck,
   Ticket,
-  Calendar,
   Sparkles,
   ClipboardList,
   CreditCard,
   Zap,
   Clock,
-  AlertTriangle,
   RefreshCw,
-  Info,
   Check,
 } from 'lucide-react';
 

@@ -57,8 +57,18 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       // Avoid infinite loop if the refresh-token endpoint itself returns 401
       if (originalRequest.url?.includes('/auth/refresh-token') || originalRequest.url?.includes('/auth/login')) {
+        const hadSession = Boolean(
+          localStorage.getItem('gatherly_token') || localStorage.getItem('gatherly_user')
+        );
         localStorage.removeItem('gatherly_token');
         localStorage.removeItem('gatherly_user');
+        if (
+          hadSession &&
+          originalRequest.url?.includes('/auth/refresh-token') &&
+          typeof window !== 'undefined'
+        ) {
+          window.dispatchEvent(new CustomEvent('gatherly:auth-expired'));
+        }
         return Promise.reject(error);
       }
 
@@ -101,8 +111,14 @@ apiClient.interceptors.response.use(
         }
       } catch (refreshErr) {
         processQueue(refreshErr as Error, null);
+        const hadSession = Boolean(
+          localStorage.getItem('gatherly_token') || localStorage.getItem('gatherly_user')
+        );
         localStorage.removeItem('gatherly_token');
         localStorage.removeItem('gatherly_user');
+        if (hadSession && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('gatherly:auth-expired'));
+        }
         return Promise.reject(refreshErr);
       } finally {
         isRefreshing = false;
